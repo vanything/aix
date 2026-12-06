@@ -25,6 +25,8 @@ default-provider = "openai"
 base-url = "https://api.openai.com/v1"
 api-key = "env:OPENAI_API_KEY"
 model = "gpt-4o-mini"
+timeout-secs = 120
+max-retries = 2
 
 [providers.ollama]
 base-url = "http://localhost:11434/v1"
@@ -33,8 +35,26 @@ model = "llama3.1"
 [tools]
 profile = "standard"
 
+[permissions]
+allow-exec = true
+allowed-commands = []          # empty means all commands are allowed
+
+[extensions.net]
+enabled = false
+allowed-hosts = []             # empty means all hosts are allowed when enabled
+
+[extensions.ui]
+enabled = false
+
+[sandbox]
+mode = "disabled"              # disabled | prefer | required
+network = "deny"               # deny | proxy
+
+[context]
+max-tokens = 32000
+
 [session]
-dir = ".aix/sessions"
+dir = ".aix/sessions"          # default: .aix/sessions in the working directory
 
 [logging]
 level = "info"
@@ -61,6 +81,63 @@ The legacy single `[provider]` section is still accepted and is normalized to a 
 
 See [provider-configuration.md](provider-configuration.md) for the full per-provider field design
 and casing rules.
+
+## Permissions
+
+```toml
+[permissions]
+allow-exec = true
+allowed-commands = ["cargo", "git"]
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `allow-exec` | `true` | Permit `execute` on `Command` resources |
+| `allowed-commands` | `[]` | When non-empty, only these program names may be executed |
+
+The command allowlist uses the first token of the command. When the allowlist is non-empty, shell
+control characters (`;`, `|`, `&`, backticks, `$`, `>`, `<`, newlines) are rejected, so a permitted
+program cannot be chained with another command. This is a policy guard, not an OS sandbox. See
+[security.md](security.md).
+
+## Extensions
+
+```toml
+[extensions.net]
+enabled = false
+allowed-hosts = ["example.com", "*.internal.test"]
+
+[extensions.ui]
+enabled = false
+```
+
+Network and UI are extension capabilities in `aix-extensions`; they are not part of the primitive
+kernel. `allowed-hosts` applies when `net.enabled = true`. Exact hosts and `*.suffix` wildcards are
+supported; `*` allows all hosts.
+
+## Sandbox
+
+```toml
+[sandbox]
+mode = "disabled"        # disabled | prefer | required
+network = "deny"         # deny | proxy
+```
+
+- `disabled`: no sandbox; default.
+- `prefer`: try the platform sandbox and fall back to environment scrubbing.
+- `required`: fail closed when no platform sandbox is available.
+
+The standard interface and platform roadmap are in [sandbox.md](sandbox.md).
+
+## Context budget
+
+```toml
+[context]
+max-tokens = 32000
+```
+
+The context strategy keeps the newest messages within the estimated token budget. Token usage is
+estimated as `chars / 4`; there are no separate message-count or character-budget options.
 
 ## Validation
 

@@ -7,4 +7,5 @@ use crate::message::Message;
 #[non_exhaustive]
 pub enum SessionEvent {
     Message(Message),
+    Title { title: String },
 }

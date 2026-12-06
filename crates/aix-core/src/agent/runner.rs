@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use futures_util::StreamExt;
 
+use crate::cancel::CancelToken;
 use crate::context::{Budget, ContextStrategy};
 use crate::error::AgentError;
 use crate::event::{AgentEvent, EventSink};
 use crate::message::{Content, Message, Role, ToolCall, ToolResult};
-use crate::policy::{PermissionDecision, PermissionPolicy, PermissionRequest};
 use crate::provider::{ChatRequest, Provider, StreamEvent, ToolSpec};
 use crate::tool::{ToolContext, ToolOutput, ToolRegistry};
 
@@ -15,16 +15,20 @@ use super::state::AgentState;
 pub struct AgentLoop {
     pub provider: Arc<dyn Provider>,
     pub tools: Arc<ToolRegistry>,
-    pub policy: Arc<dyn PermissionPolicy>,
     pub events: Arc<dyn EventSink>,
     pub context: Arc<dyn ContextStrategy>,
     pub model: String,
     pub max_steps: usize,
+    pub budget: Budget,
+    pub cancel: CancelToken,
 }
 
 impl AgentLoop {
     pub async fn run(&self, state: &mut AgentState) -> Result<Message, AgentError> {
         for _ in 0..self.max_steps {
+            if self.cancel.is_cancelled() {
+                return Err(AgentError::Cancelled);
+            }
             state.steps += 1;
             tracing::debug!(step = state.steps, "agent turn started");
             self.events.emit(AgentEvent::TurnStarted);
@@ -41,15 +45,25 @@ impl AgentLoop {
 
             let request = ChatRequest {
                 model: self.model.clone(),
-                messages: self.context.build(&state.messages, Budget::default()),
+                messages: self.context.build(&state.messages, self.budget),
                 tools,
             };
 
-            let mut stream = self.provider.stream(request).await?;
+            let mut stream = tokio::select! {
+                _ = self.cancel.cancelled() => return Err(AgentError::Cancelled),
+                result = self.provider.stream(request) => result?,
+            };
             let mut text = String::new();
             let mut calls: Vec<ToolCall> = Vec::new();
 
-            while let Some(item) = stream.next().await {
+            loop {
+                let item = tokio::select! {
+                    _ = self.cancel.cancelled() => return Err(AgentError::Cancelled),
+                    item = stream.next() => item,
+                };
+                let Some(item) = item else {
+                    break;
+                };
                 match item? {
                     StreamEvent::TextDelta { text: delta } => {
                         self.events.emit(AgentEvent::TextDelta {
@@ -92,26 +106,22 @@ impl AgentLoop {
             }
 
             for call in calls {
+                if self.cancel.is_cancelled() {
+                    return Err(AgentError::Cancelled);
+                }
                 self.events.emit(AgentEvent::ToolCallStarted(call.clone()));
-                let decision = self.policy.check(&PermissionRequest {
-                    tool: call.name.clone(),
-                    summary: call.name.clone(),
-                });
 
-                let output = match decision {
-                    PermissionDecision::Allow => match self.tools.get(&call.name) {
-                        Some(tool) => {
-                            match tool
-                                .invoke(&self.tool_context(), call.arguments.clone())
-                                .await
-                            {
-                                Ok(output) => output,
-                                Err(error) => ToolOutput::error(error.to_string()),
-                            }
+                let output = match self.tools.get(&call.name) {
+                    Some(tool) => {
+                        match tool
+                            .invoke(&self.tool_context(), call.arguments.clone())
+                            .await
+                        {
+                            Ok(output) => output,
+                            Err(error) => ToolOutput::error(error.to_string()),
                         }
-                        None => ToolOutput::error(format!("tool not found: {}", call.name)),
-                    },
-                    PermissionDecision::Deny { reason } => ToolOutput::error(reason),
+                    }
+                    None => ToolOutput::error(format!("tool not found: {}", call.name)),
                 };
 
                 self.events.emit(AgentEvent::ToolCallFinished {
@@ -125,6 +135,7 @@ impl AgentLoop {
                         call_id: call.id,
                         ok: !output.is_error,
                         content: output.content,
+                        metadata: output.metadata,
                     })],
                 });
             }
@@ -137,6 +148,7 @@ impl AgentLoop {
         ToolContext {
             cwd: std::env::current_dir().unwrap_or_default(),
             session_id: None,
+            cancel: self.cancel.clone(),
         }
     }
 }

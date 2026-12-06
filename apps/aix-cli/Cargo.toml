@@ -9,6 +9,8 @@ path = "src/bin/aix.rs"
 
 [dependencies]
 aix-core.workspace = true
+aix-primitives.workspace = true
+aix-sandbox.workspace = true
 aix-tools.workspace = true
 aix-provider.workspace = true
 aix-config.workspace = true
@@ -17,6 +19,11 @@ aix-logging.workspace = true
 clap.workspace = true
 tokio.workspace = true
 anyhow.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

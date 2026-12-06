@@ -1,14 +1,24 @@
-use aix_core::agent::{AgentLoop, AgentState};
+use aix_core::agent::AgentLoop;
+use aix_core::cancel::CancelToken;
+use aix_core::error::AgentError;
 use aix_core::message::Message;
 use aix_provider::ProviderOptions;
 
 use crate::app::{CliApp, build_agent};
 use crate::repl::slash::{ProviderAction, ProviderUpdate, SlashResult};
+use crate::session::{append_messages, load_state, new_id};
 
-pub fn run(mut app: CliApp) -> anyhow::Result<()> {
+pub fn run(mut app: CliApp, resume: Option<String>) -> anyhow::Result<()> {
     let mut agent = build_agent(&app);
-    let mut state = AgentState::default();
     let runtime = tokio::runtime::Runtime::new()?;
+    let mut session_id = resume.clone().unwrap_or_else(new_id);
+    let mut state = runtime.block_on(load_state(app.session.as_ref(), resume.as_deref()))?;
+
+    match &resume {
+        Some(id) => eprintln!("resuming session: {id}"),
+        None => eprintln!("session: {session_id}"),
+    }
+
     while let Some(line) = super::input::read_line("aix> ")? {
         if line.is_empty() {
             continue;
@@ -17,7 +27,8 @@ pub fn run(mut app: CliApp) -> anyhow::Result<()> {
             SlashResult::Exit => break,
             SlashResult::Clear => {
                 state.messages.clear();
-                println!("conversation cleared");
+                session_id = new_id();
+                println!("conversation cleared; new session: {session_id}");
                 continue;
             }
             SlashResult::Message(message) => {
@@ -35,9 +46,32 @@ pub fn run(mut app: CliApp) -> anyhow::Result<()> {
                 }
             }
         }
+
+        let start = state.messages.len();
         state.messages.push(Message::user(line));
-        runtime.block_on(agent.run(&mut state))?;
-        println!();
+
+        let cancel = CancelToken::new();
+        agent.cancel = cancel.clone();
+        let cancel_handle = runtime.spawn(async move {
+            let _ = tokio::signal::ctrl_c().await;
+            cancel.cancel();
+        });
+        let result = runtime.block_on(agent.run(&mut state));
+        cancel_handle.abort();
+
+        if let Err(error) = runtime.block_on(append_messages(
+            app.session.as_ref(),
+            &session_id,
+            &state.messages[start..],
+        )) {
+            eprintln!("failed to persist session: {error}");
+        }
+
+        match result {
+            Ok(_) => println!(),
+            Err(AgentError::Cancelled) => eprintln!("cancelled"),
+            Err(error) => eprintln!("agent error: {error}"),
+        }
     }
     Ok(())
 }

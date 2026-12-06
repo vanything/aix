@@ -124,6 +124,30 @@ mod tests {
     }
 
     #[test]
+    fn parses_permissions_and_extension_options() {
+        let config: AppConfig = toml::from_str(
+            "[permissions]\nallow-exec = false\nallowed-commands = [\"cargo\", \"git\"]\n\n[extensions.net]\nenabled = true\nallowed-hosts = [\"example.com\", \"*.internal.test\"]\n\n[extensions.ui]\nenabled = false\n",
+        )
+        .unwrap();
+
+        assert!(!config.permissions.allow_exec);
+        assert_eq!(config.permissions.allowed_commands, vec!["cargo", "git"]);
+        assert!(config.extensions.net.enabled);
+        assert_eq!(
+            config.extensions.net.allowed_hosts,
+            vec!["example.com", "*.internal.test"]
+        );
+        assert!(!config.extensions.ui.enabled);
+    }
+
+    #[test]
+    fn parses_context_options() {
+        let config: AppConfig = toml::from_str("[context]\nmax-tokens = 500\n").unwrap();
+        assert_eq!(config.context.max_tokens, 500);
+        assert_eq!(config.context.budget().max_tokens, 500);
+    }
+
+    #[test]
     fn rejects_unknown_fields() {
         let result: Result<AppConfig, _> = toml::from_str("[provider]\nunknown = 1\n");
         assert!(result.is_err());

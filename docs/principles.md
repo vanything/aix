@@ -18,6 +18,9 @@ These principles are architectural constraints, not suggestions.
 | Port | Adapter |
 | --- | --- |
 | `Tool` | `aix-tools` |
+| `ReadPrimitive` / `WritePrimitive` / `ExecPrimitive` | `aix-primitives` |
+| `NetPrimitive` / `UiPrimitive` / `ExtensionPolicy` | `aix-extensions` |
+| `Sandbox` | `aix-sandbox` |
 | `Provider` | `aix-provider` |
 | `SessionStore` | `aix-session` |
 | `PermissionPolicy` | composition root or future policy crate |
@@ -28,10 +31,10 @@ These principles are architectural constraints, not suggestions.
 
 ```
 aix-core
-  ↑        ↑          ↑            ↑
-aix-tools  aix-provider  aix-session  aix-logging
-  ↑        ↑          ↑            ↑
-  └────────┴──────────┴────────────┴── aix-config
+  ↑        ↑           ↑          ↑
+primitives extensions sandbox  provider/session/logging
+  ↑        ↑           ↑          ↑
+  └────────┴───────────┴──────────┴── aix-config
                         ↑
                      aix-cli (composition root)
 ```
@@ -56,7 +59,9 @@ aix-tools  aix-provider  aix-session  aix-logging
 
 ## Standardization
 
-- All crates opt into `[workspace.lints]` and forbid `unsafe_code`.
+- All crates opt into `[workspace.lints]`; every crate keeps `#![forbid(unsafe_code)]` except
+  `aix-sandbox`, which contains narrowly scoped `unsafe` code for `pre_exec` and platform
+  sandboxing.
 - Serialization uses `serde`; JSON Schema uses `schemars`.
 - Instrumentation uses `tracing`; subscriber setup is centralized in `aix-logging`.
 - Configuration structs use `#[serde(deny_unknown_fields)]` to fail fast on typos.

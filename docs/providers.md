@@ -37,11 +37,16 @@ default-provider = "openai"
 base-url = "https://api.openai.com/v1"
 api-key = "env:OPENAI_API_KEY"
 model = "gpt-4o-mini"
+timeout-secs = 120
+max-retries = 2
 
 [providers.ollama]
 base-url = "http://localhost:11434/v1"
 model = "llama3.1"
 ```
+
+`timeout-secs` sets the total HTTP timeout. `max-retries` retries network errors, `429`, and
+`5xx` responses with exponential backoff.
 
 Each provider needs only `base-url`, optional `api-key`, and `model`. TOML keys use kebab-case;
 snake_case keys remain accepted as aliases. If no provider is configured, aix writes

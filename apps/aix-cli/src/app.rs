@@ -3,13 +3,18 @@ use std::sync::Arc;
 
 use aix_config::AppConfig;
 use aix_core::agent::AgentLoop;
+use aix_core::audit::AuditSink;
+use aix_core::cancel::CancelToken;
 use aix_core::context::ContextBuilder;
 use aix_core::event::{AgentEvent, EventSink};
-use aix_core::policy::{PermissionDecision, PermissionPolicy, PermissionRequest};
+use aix_core::policy::WorkspacePolicy;
+use aix_core::primitive::Kernel;
 use aix_core::provider::Provider;
 use aix_core::session::SessionStore;
 use aix_core::tool::ToolRegistry;
+use aix_primitives::{OsExec, OsRead, OsWrite};
 use aix_provider::{ProviderOptions, build_provider};
+use aix_sandbox::select_sandbox;
 use aix_session::JsonlSessionStore;
 use aix_tools::build_registry;
 
@@ -17,6 +22,7 @@ pub struct CliApp {
     pub config: AppConfig,
     pub provider: Arc<dyn Provider>,
     pub active_provider: String,
+    pub kernel: Arc<Kernel>,
     pub tools: Arc<ToolRegistry>,
     pub session: Arc<dyn SessionStore>,
 }
@@ -26,12 +32,43 @@ impl CliApp {
         config.normalize();
         let (active_provider, options) = config.active_provider()?;
         let provider = build_provider(&options);
-        let tools = Arc::new(build_registry(config.tools.profile));
+
+        let root = std::env::current_dir()?;
+        let permissions = config.permissions.clone();
+        let mut policy = WorkspacePolicy::new(root.clone(), permissions.allow_exec);
+        if !permissions.allowed_commands.is_empty() {
+            policy = policy.with_allowed_commands(permissions.allowed_commands.iter().cloned());
+        }
+        let policy = Arc::new(policy);
+
+        let audit_path = std::path::Path::new(".aix").join("audit.jsonl");
+        let audit: Option<Arc<dyn AuditSink>> = match crate::audit::JsonlAuditSink::new(audit_path)
+        {
+            Ok(sink) => Some(Arc::new(sink)),
+            Err(error) => {
+                eprintln!("audit disabled: {error}");
+                None
+            }
+        };
+
+        let sandbox = select_sandbox(config.sandbox.profile(), root.clone());
+        let kernel = Arc::new(
+            Kernel::new(
+                Arc::new(OsRead::new(root.clone())),
+                Arc::new(OsWrite::new(root.clone())),
+                Arc::new(OsExec::with_sandbox(root.clone(), sandbox)),
+                policy,
+            )
+            .with_audit(audit),
+        );
+        let tools = Arc::new(build_registry(config.tools.profile, kernel.clone()));
         let session = Arc::new(JsonlSessionStore::new(&config.session));
+
         Ok(Self {
             config,
             provider,
             active_provider,
+            kernel,
             tools,
             session,
         })
@@ -75,7 +112,6 @@ pub fn build_agent(app: &CliApp) -> AgentLoop {
     AgentLoop {
         provider: app.provider.clone(),
         tools: app.tools.clone(),
-        policy: Arc::new(AllowAll),
         events: Arc::new(RenderSink),
         context: Arc::new(ContextBuilder),
         model: app
@@ -83,6 +119,8 @@ pub fn build_agent(app: &CliApp) -> AgentLoop {
             .map(|options| options.model.clone())
             .unwrap_or_default(),
         max_steps: 32,
+        budget: app.config.context.budget(),
+        cancel: CancelToken::new(),
     }
 }
 
@@ -100,14 +138,6 @@ pub fn run() -> anyhow::Result<()> {
     }
     let app = CliApp::build(config)?;
     crate::cli::command::run(app, cli)
-}
-
-struct AllowAll;
-
-impl PermissionPolicy for AllowAll {
-    fn check(&self, _request: &PermissionRequest) -> PermissionDecision {
-        PermissionDecision::Allow
-    }
 }
 
 struct RenderSink;

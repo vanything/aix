@@ -49,10 +49,18 @@ capabilities: read, write, and exec.
 - Dependency direction is one-way: `aix-core` has no dependency on other `aix-*` crates;
   adapters depend on `aix-core`; `aix-config` composes adapters' options; `aix-cli` is the only
   composition root.
-- Single definition: message/content/tool/event types and every port trait live only in
+- Core capabilities are closed: `read`, `write`, `execute` over `Path` and `Command`. Higher-level
+  capabilities (`net`, `ui`, `credential`, `agent`, `service`) live in `aix-extensions` and must
+  not be added to `Kernel` or to the primitive `Capability`/`Resource` enums.
+- `aix-primitives` implements only the primitive traits; `aix-tools` implements model-facing
+  `Tool` types on top of `Kernel`; `aix-extensions` implements extension ports and policies.
+- `aix-sandbox` is the only crate allowed to contain narrowly scoped `unsafe` code, for `pre_exec`
+  and platform sandbox syscalls. Every other crate keeps `#![forbid(unsafe_code)]`.
+- Single definition: message/content/tool/event/capability types and every port trait live only in
   `aix-core`. Adapter wire types are private and convert into core types.
 - Extension is trait-based: implement `Tool`, `Provider`, `SessionStore`, `PermissionPolicy`,
-  `EventSink`, or `ContextStrategy`, then register explicitly at the composition root.
+  `EventSink`, `ContextStrategy`, or a primitive trait, then register explicitly at the composition
+  root.
 - Prefer `Arc<dyn Trait>` at extension boundaries and keep those traits object-safe.
 
 ## Logging and errors

@@ -1,6 +1,6 @@
 use clap::Parser;
 
-use aix_cli::cli::args::{Cli, Command};
+use aix_cli::cli::args::{Cli, Command, SessionsCommand};
 use aix_cli::repl::slash::{ProviderAction, SlashResult, handle};
 
 #[test]
@@ -8,6 +8,46 @@ fn parses_run_subcommand() {
     let cli = Cli::try_parse_from(["aix", "run", "hello"]).unwrap();
     match cli.command {
         Some(Command::Run { prompt }) => assert_eq!(prompt, "hello"),
+        _ => panic!("unexpected command"),
+    }
+}
+
+#[test]
+fn parses_resume_flag() {
+    let cli = Cli::try_parse_from(["aix", "run", "hello", "--resume", "abc"]).unwrap();
+    assert_eq!(cli.resume.as_deref(), Some("abc"));
+    match cli.command {
+        Some(Command::Run { prompt }) => assert_eq!(prompt, "hello"),
+        _ => panic!("unexpected command"),
+    }
+}
+
+#[test]
+fn parses_sessions_subcommands() {
+    let cli = Cli::try_parse_from(["aix", "sessions", "list"]).unwrap();
+    match cli.command {
+        Some(Command::Sessions {
+            command: SessionsCommand::List,
+        }) => {}
+        _ => panic!("unexpected command"),
+    }
+
+    let cli = Cli::try_parse_from(["aix", "sessions", "delete", "abc"]).unwrap();
+    match cli.command {
+        Some(Command::Sessions {
+            command: SessionsCommand::Delete { id },
+        }) => assert_eq!(id, "abc"),
+        _ => panic!("unexpected command"),
+    }
+
+    let cli = Cli::try_parse_from(["aix", "sessions", "rename", "abc", "Title"]).unwrap();
+    match cli.command {
+        Some(Command::Sessions {
+            command: SessionsCommand::Rename { id, title },
+        }) => {
+            assert_eq!(id, "abc");
+            assert_eq!(title, "Title");
+        }
         _ => panic!("unexpected command"),
     }
 }

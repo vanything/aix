@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use async_trait::async_trait;
 use serde_json::Value;
 
+use crate::cancel::CancelToken;
 use crate::error::ToolError;
 
 use super::types::ToolOutput;
@@ -11,6 +12,7 @@ use super::types::ToolOutput;
 pub struct ToolContext {
     pub cwd: PathBuf,
     pub session_id: Option<String>,
+    pub cancel: CancelToken,
 }
 
 #[async_trait]

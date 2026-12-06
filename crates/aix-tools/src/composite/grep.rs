@@ -1,14 +1,14 @@
-use std::path::Path;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
+use aix_core::primitive::{Kernel, PrimitiveError, ReadOutput, ReadRequest};
 use aix_core::tool::typed::schema_of;
 use aix_core::tool::{Tool, ToolContext, ToolError, ToolOutput};
-
-use crate::path::resolve_within;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct GrepArgs {
@@ -18,20 +18,16 @@ pub struct GrepArgs {
 }
 
 pub struct GrepTool {
+    kernel: Arc<Kernel>,
     parameters: Value,
 }
 
 impl GrepTool {
-    pub fn new() -> Self {
+    pub fn new(kernel: Arc<Kernel>) -> Self {
         Self {
+            kernel,
             parameters: schema_of::<GrepArgs>(),
         }
-    }
-}
-
-impl Default for GrepTool {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -52,32 +48,43 @@ impl Tool for GrepTool {
     async fn invoke(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let args: GrepArgs = serde_json::from_value(args)
             .map_err(|error| ToolError::InvalidArguments(error.to_string()))?;
-        let root = resolve_within(&ctx.cwd, args.path.as_deref().unwrap_or("."))?;
-        let mut matches = Vec::new();
-        search(&root, &root, &args.pattern, &mut matches);
-        matches.sort();
-        Ok(ToolOutput::ok(matches.join("\n")))
-    }
-}
+        let base = PathBuf::from(args.path.as_deref().unwrap_or("."));
 
-fn search(root: &Path, dir: &Path, pattern: &str, output: &mut Vec<String>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            search(root, &path, pattern, output);
-            continue;
-        }
-        let Ok(content) = std::fs::read_to_string(&path) else {
-            continue;
-        };
-        let relative = path.strip_prefix(root).unwrap_or(&path);
-        for (index, line) in content.lines().enumerate() {
-            if line.contains(pattern) {
-                output.push(format!("{}:{}: {}", relative.display(), index + 1, line));
+        let mut matches = Vec::new();
+        let mut stack = vec![base.clone()];
+
+        while let Some(path) = stack.pop() {
+            if ctx.cancel.is_cancelled() {
+                return Err(ToolError::Primitive(PrimitiveError::Cancelled));
+            }
+            let output = self
+                .kernel
+                .read(ReadRequest {
+                    path: path.clone(),
+                    offset: 0,
+                    limit: None,
+                    column: 0,
+                })
+                .await?;
+            match output {
+                ReadOutput::Directory { entries } => {
+                    for entry in entries {
+                        stack.push(path.join(entry.name));
+                    }
+                }
+                ReadOutput::Text { content, .. } => {
+                    let relative = path.strip_prefix(&base).unwrap_or(&path);
+                    for (index, line) in content.lines().enumerate() {
+                        if line.contains(&args.pattern) {
+                            matches.push(format!("{}:{}: {}", relative.display(), index + 1, line));
+                        }
+                    }
+                }
+                _ => {}
             }
         }
+
+        matches.sort();
+        Ok(ToolOutput::ok(matches.join("\n")))
     }
 }

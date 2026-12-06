@@ -37,14 +37,18 @@ The agent loop turns a conversation plus a tool set into completed work.
 ## Guards
 
 - **Step limit** prevents infinite tool loops.
-- **Cancellation** is propagated with an abort signal (planned).
+- **Cancellation** uses a shared `CancelToken`; the loop, provider stream, and `exec` all observe
+  it.
 - **Loop detection** warns when the same tool call repeats (planned).
-- **Context budget** trims history before each request.
+- **Context budget** trims history by estimated token budget before each request and prepends a
+  local summary of omitted messages. The summary is deterministic; LLM-based summarization is
+  future work.
 
 ## Failure handling
 
 - Provider failures surface as `AgentError::Provider`.
 - Tool failures become error `ToolResult`s so the model can recover.
+- Cancellation returns `AgentError::Cancelled`.
 - Exceeding the step limit returns `AgentError::MaxStepsExceeded`.
 
 ## Testing

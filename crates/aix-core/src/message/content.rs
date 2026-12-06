@@ -22,9 +22,11 @@ pub struct ToolCall {
     pub arguments: serde_json::Value,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ToolResult {
     pub call_id: String,
     pub ok: bool,
     pub content: String,
+    #[serde(default)]
+    pub metadata: serde_json::Value,
 }

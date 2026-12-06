@@ -1,0 +1,19 @@
+[package]
+name = "aix-primitives"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aix-core.workspace = true
+aix-sandbox.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+nix.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

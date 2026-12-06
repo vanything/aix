@@ -70,6 +70,7 @@ mod tests {
             base_url: "http://localhost:11434/v1".to_string(),
             api_key: api_key.map(str::to_string),
             model: model.to_string(),
+            ..ProviderOptions::default()
         }
     }
 

@@ -25,4 +25,6 @@ pub trait SessionStore: Send + Sync {
     async fn append(&self, id: &SessionId, event: SessionEvent) -> Result<(), SessionError>;
     async fn load(&self, id: &SessionId) -> Result<Session, SessionError>;
     async fn list(&self) -> Result<Vec<SessionMeta>, SessionError>;
+    async fn delete(&self, id: &SessionId) -> Result<(), SessionError>;
+    async fn set_title(&self, id: &SessionId, title: &str) -> Result<(), SessionError>;
 }

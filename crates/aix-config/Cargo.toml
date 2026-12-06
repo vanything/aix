@@ -4,7 +4,10 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+aix-core.workspace = true
 aix-provider.workspace = true
+aix-extensions.workspace = true
+aix-sandbox.workspace = true
 aix-tools.workspace = true
 aix-session.workspace = true
 aix-logging.workspace = true

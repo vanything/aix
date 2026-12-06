@@ -1,6 +1,7 @@
 # Tools
 
-Tools are the model-facing projection of the primitive layer.
+Tools are the model-facing projection of the capability layer. They parse model arguments and call
+`Kernel`; they must not access the operating system directly.
 
 ## Trait
 
@@ -17,34 +18,30 @@ pub trait Tool: Send + Sync {
 
 - `parameters` returns a JSON Schema generated from a Rust struct via `schemars`, so the schema and
   the deserialization target are one definition.
-- `ToolContext` carries the working directory and session identity.
-- `ToolOutput` carries text plus an error flag.
+- `ToolContext` carries the working directory, session identity, and cancellation token.
+- `ToolOutput` carries text, an error flag, and structured metadata.
+- Metadata is copied into `ToolResult` so sessions, UI, and audit can inspect it without parsing
+  text. Examples: `bytes_written` for `write`, `exit_code` and truncation flags for `exec`,
+  `kind`/`truncated` for `read`.
 
 ## Profiles
 
 | Profile | Tools |
 | --- | --- |
 | Minimal | `read`, `write`, `exec` |
-| Standard | `read`, `write`, `edit`, `exec` |
+| Standard | `read`, `write`, `exec`, `edit`, `list`, `glob`, `grep` |
 
-The standard profile adds `edit`, a composite implemented with `read` and `write` that performs an
-exact string replacement and avoids rewriting an entire file.
-
-Future composites:
-
-| Tool | Composition |
-| --- | --- |
-| `list` | `read` on a directory |
-| `glob` | `read` plus path matching |
-| `grep` | `read` plus content matching |
+The standard profile adds model-facing conveniences. Every tool calls `Kernel`, so capability
+checks apply to composites as well as atoms.
 
 ## Registry
 
 `ToolRegistry` maps a tool name to `Arc<dyn Tool>`. Registration is explicit:
 
 ```rust
+let kernel = Arc::new(Kernel::new(read, write, exec, net, ui, policy));
 let mut registry = ToolRegistry::new();
-registry.register(Arc::new(ReadTool::new()));
+registry.register(Arc::new(ReadTool::new(kernel.clone())));
 ```
 
 The registry is immutable after construction and cheap to share through an `Arc`.

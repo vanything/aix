@@ -8,17 +8,28 @@ data loss, data exfiltration, and command execution outside the intended workspa
 ## Path safety
 
 - All file paths are resolved against the workspace root.
-- After normalization, a path must remain inside the workspace.
-- `..` traversal and absolute escapes are rejected unless a policy explicitly allows them.
-- Symlink-aware checks are applied when resolving real paths.
+- The root and target are canonicalized before use.
+- `..` traversal and symlink escapes are rejected.
+- Writes refuse to follow a symlink target.
+- Full TOCTOU resistance still requires platform-specific safe-open primitives.
 
 ## Command execution
 
-- Every `exec` call is permission-checked.
-- Default policy denies obviously destructive commands.
-- Interactive mode can prompt for approval per command.
-- Non-interactive mode must use an explicit policy; it cannot silently allow everything.
-- Commands run with a timeout and bounded output.
+- `execute` is configurable with `[permissions] allow-exec`.
+- An optional `allowed-commands` allowlist restricts the first program token and rejects shell
+  control characters, preventing command chaining when the allowlist is active.
+- Network access is an extension: `[extensions.net] enabled` plus `allowed-hosts` gate it.
+- Commands run with a timeout, closed stdin, and bounded output.
+- The process is killed if the timeout elapses; Unix kills the process group, Windows uses a
+  per-command Job Object.
+- This is a policy guard, not a full OS sandbox on Windows; Linux uses Landlock + seccomp through a
+  helper process, macOS uses Seatbelt.
+
+## Audit
+
+- Every capability decision is recorded through `AuditSink`.
+- The CLI appends JSONL events to `.aix/audit.jsonl`.
+- Audit includes capability, resource, decision, and session.
 
 ## Permissions
 

@@ -86,8 +86,8 @@ mod tests {
     fn options() -> ProviderOptions {
         ProviderOptions {
             base_url: "http://localhost".to_string(),
-            api_key: None,
             model: "default-model".to_string(),
+            ..ProviderOptions::default()
         }
     }
 
@@ -132,6 +132,7 @@ mod tests {
                     call_id: "call_1".to_string(),
                     ok: true,
                     content: "done".to_string(),
+                    metadata: Default::default(),
                 })],
             }],
             tools: vec![],

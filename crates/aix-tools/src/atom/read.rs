@@ -1,12 +1,14 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 
+use aix_core::primitive::{Kernel, ReadOutput, ReadRequest};
 use aix_core::tool::typed::schema_of;
 use aix_core::tool::{Tool, ToolContext, ToolError, ToolOutput};
-
-use crate::path::resolve_within;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct ReadArgs {
@@ -15,23 +17,21 @@ pub struct ReadArgs {
     pub offset: Option<usize>,
     #[serde(default)]
     pub limit: Option<usize>,
+    #[serde(default)]
+    pub column: Option<usize>,
 }
 
 pub struct ReadTool {
+    kernel: Arc<Kernel>,
     parameters: Value,
 }
 
 impl ReadTool {
-    pub fn new() -> Self {
+    pub fn new(kernel: Arc<Kernel>) -> Self {
         Self {
+            kernel,
             parameters: schema_of::<ReadArgs>(),
         }
-    }
-}
-
-impl Default for ReadTool {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -42,32 +42,59 @@ impl Tool for ReadTool {
     }
 
     fn description(&self) -> &'static str {
-        "Read a file or list a directory."
+        "Read a text file with an optional line offset and limit, or list a directory."
     }
 
     fn parameters(&self) -> &Value {
         &self.parameters
     }
 
-    async fn invoke(&self, ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
+    async fn invoke(&self, _ctx: &ToolContext, args: Value) -> Result<ToolOutput, ToolError> {
         let args: ReadArgs = serde_json::from_value(args)
             .map_err(|error| ToolError::InvalidArguments(error.to_string()))?;
-        let path = resolve_within(&ctx.cwd, &args.path)?;
-        let metadata = tokio::fs::metadata(&path).await?;
-        if metadata.is_dir() {
-            let mut entries = tokio::fs::read_dir(&path).await?;
-            let mut names = Vec::new();
-            while let Some(entry) = entries.next_entry().await? {
-                names.push(entry.file_name().to_string_lossy().to_string());
+        let output = self
+            .kernel
+            .read(ReadRequest {
+                path: PathBuf::from(args.path),
+                offset: args.offset.unwrap_or(0),
+                limit: args.limit,
+                column: args.column.unwrap_or(0),
+            })
+            .await?;
+
+        match output {
+            ReadOutput::Text { content, truncated } => {
+                if truncated {
+                    Ok(
+                        ToolOutput::ok(format!("{content}\n[truncated]")).with_metadata(
+                            serde_json::json!({
+                                "kind": "text",
+                                "truncated": true,
+                            }),
+                        ),
+                    )
+                } else {
+                    Ok(ToolOutput::ok(content).with_metadata(serde_json::json!({
+                        "kind": "text",
+                        "truncated": false,
+                    })))
+                }
             }
-            names.sort();
-            Ok(ToolOutput::ok(names.join("\n")))
-        } else {
-            let content = tokio::fs::read_to_string(&path).await?;
-            let offset = args.offset.unwrap_or(0);
-            let limit = args.limit.unwrap_or(usize::MAX);
-            let selected: Vec<&str> = content.lines().skip(offset).take(limit).collect();
-            Ok(ToolOutput::ok(selected.join("\n")))
+            ReadOutput::Directory { entries } => {
+                let count = entries.len();
+                Ok(ToolOutput::ok(
+                    entries
+                        .into_iter()
+                        .map(|entry| entry.name)
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                )
+                .with_metadata(serde_json::json!({
+                    "kind": "directory",
+                    "entries": count,
+                })))
+            }
+            _ => Err(ToolError::Failed("unexpected read output".to_string())),
         }
     }
 }
@@ -79,7 +106,7 @@ mod tests {
     fn context(dir: &std::path::Path) -> ToolContext {
         ToolContext {
             cwd: dir.to_path_buf(),
-            session_id: None,
+            ..ToolContext::default()
         }
     }
 
@@ -89,7 +116,8 @@ mod tests {
         tokio::fs::write(dir.path().join("a.txt"), "l1\nl2\nl3\n")
             .await
             .unwrap();
-        let output = ReadTool::new()
+        let tool = ReadTool::new(crate::test_support::kernel(dir.path()));
+        let output = tool
             .invoke(
                 &context(dir.path()),
                 serde_json::json!({"path": "a.txt", "offset": 1, "limit": 1}),
@@ -97,6 +125,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(output.content, "l2");
+        assert_eq!(output.metadata["kind"].as_str(), Some("text"));
     }
 
     #[tokio::test]
@@ -108,7 +137,8 @@ mod tests {
         tokio::fs::write(dir.path().join("a.txt"), "a")
             .await
             .unwrap();
-        let output = ReadTool::new()
+        let tool = ReadTool::new(crate::test_support::kernel(dir.path()));
+        let output = tool
             .invoke(&context(dir.path()), serde_json::json!({"path": "."}))
             .await
             .unwrap();

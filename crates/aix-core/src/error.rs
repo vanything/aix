@@ -1,5 +1,7 @@
 use thiserror::Error;
 
+use crate::primitive::PrimitiveError;
+
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum ToolError {
@@ -11,6 +13,8 @@ pub enum ToolError {
     Io(#[from] std::io::Error),
     #[error("tool failed: {0}")]
     Failed(String),
+    #[error(transparent)]
+    Primitive(#[from] PrimitiveError),
 }
 
 #[derive(Debug, Error)]

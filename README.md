@@ -10,7 +10,7 @@ trait defined once in `aix-core`.
 | Path | Purpose |
 | --- | --- |
 | `apps/` | Executable packages (shared `lib.rs` + `src/bin/*.rs`) |
-| `crates/` | Libraries (domain, tools, providers, config, session, logging) |
+| `crates/` | Libraries (core, primitives, extensions, sandbox, tools, provider, config, session, logging) |
 | `docs/` | All documentation |
 
 ## Quick start
@@ -25,6 +25,8 @@ Configure a provider through `aix.toml` (or `AIX_CONFIG`), then run interactivel
 ```sh
 aix
 aix run "list the files in this directory"
+aix --resume <session-id>
+aix run "continue the task" --resume <session-id>
 ```
 
 ## Design

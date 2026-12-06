@@ -6,11 +6,11 @@ use async_trait::async_trait;
 use futures_util::stream;
 
 use aix_core::agent::{AgentLoop, AgentState};
-use aix_core::context::ContextBuilder;
+use aix_core::cancel::CancelToken;
+use aix_core::context::{Budget, ContextBuilder};
 use aix_core::error::{AgentError, ProviderError, ToolError};
 use aix_core::event::{AgentEvent, EventSink};
 use aix_core::message::{Content, Message};
-use aix_core::policy::{PermissionDecision, PermissionPolicy, PermissionRequest};
 use aix_core::provider::{ChatRequest, EventStream, Provider, StreamEvent};
 use aix_core::tool::{Tool, ToolContext, ToolOutput, ToolRegistry};
 
@@ -134,14 +134,6 @@ impl EventSink for RecordingSink {
     }
 }
 
-struct AllowAll;
-
-impl PermissionPolicy for AllowAll {
-    fn check(&self, _request: &PermissionRequest) -> PermissionDecision {
-        PermissionDecision::Allow
-    }
-}
-
 fn build_agent(
     provider: Arc<dyn Provider>,
     tools: ToolRegistry,
@@ -151,11 +143,12 @@ fn build_agent(
     AgentLoop {
         provider,
         tools: Arc::new(tools),
-        policy: Arc::new(AllowAll),
         events,
         context: Arc::new(ContextBuilder),
         model: "test-model".to_string(),
         max_steps,
+        budget: Budget::default(),
+        cancel: CancelToken::new(),
     }
 }
 
@@ -291,4 +284,19 @@ async fn stops_after_max_steps() {
     let result = agent.run(&mut state).await;
     assert!(matches!(result, Err(AgentError::MaxStepsExceeded)));
     assert_eq!(calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn stops_when_cancelled() {
+    let provider = Arc::new(ScriptedProvider::new(vec![]));
+    let sink = Arc::new(RecordingSink::default());
+    let events: Arc<dyn EventSink> = sink.clone();
+    let agent = build_agent(provider, ToolRegistry::new(), events, 4);
+    agent.cancel.cancel();
+
+    let mut state = AgentState::default();
+    state.messages.push(Message::user("go"));
+
+    let result = agent.run(&mut state).await;
+    assert!(matches!(result, Err(AgentError::Cancelled)));
 }

@@ -1,11 +1,30 @@
 use std::collections::BTreeMap;
 
+use aix_core::context::ContextOptions;
+use aix_extensions::ExtensionsOptions;
 use aix_logging::LoggingOptions;
 use aix_provider::ProviderOptions;
+use aix_sandbox::SandboxOptions;
 use aix_session::SessionOptions;
 use aix_tools::ToolsOptions;
 
 use crate::error::ConfigError;
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields, default)]
+pub struct PermissionsOptions {
+    pub allow_exec: bool,
+    pub allowed_commands: Vec<String>,
+}
+
+impl Default for PermissionsOptions {
+    fn default() -> Self {
+        Self {
+            allow_exec: true,
+            allowed_commands: Vec::new(),
+        }
+    }
+}
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields, default)]
@@ -17,6 +36,10 @@ pub struct AppConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<ProviderOptions>,
     pub tools: ToolsOptions,
+    pub permissions: PermissionsOptions,
+    pub extensions: ExtensionsOptions,
+    pub sandbox: SandboxOptions,
+    pub context: ContextOptions,
     pub session: SessionOptions,
     pub logging: LoggingOptions,
 }

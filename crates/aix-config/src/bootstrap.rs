@@ -71,6 +71,7 @@ mod tests {
                 base_url: "http://localhost:11434/v1".to_string(),
                 api_key: None,
                 model: "llama3.1".to_string(),
+                ..ProviderOptions::default()
             },
         );
 

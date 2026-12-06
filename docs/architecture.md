@@ -24,8 +24,11 @@
 
 | Crate | Responsibility |
 | --- | --- |
-| `aix-core` | Domain model, all port traits, agent loop, context strategy |
-| `aix-tools` | `read`, `write`, `exec` atoms; `edit`, `list`, `glob`, `grep` composites |
+| `aix-core` | Domain model, capability traits, kernel, policies, agent loop |
+| `aix-primitives` | Operating-system adapters for read/write/execute |
+| `aix-extensions` | Extension capabilities (`net`, `ui`, future credential/agent/service) and policies |
+| `aix-sandbox` | Standard `Sandbox` interface; Linux Landlock + seccomp, macOS Seatbelt, Windows Job Object |
+| `aix-tools` | Model-facing tools built on the capability kernel |
 | `aix-provider` | OpenAI-compatible provider, SSE parsing, provider registry |
 | `aix-session` | JSONL `SessionStore` implementation |
 | `aix-config` | Aggregated `AppConfig` and layered loader |
@@ -35,11 +38,14 @@
 ## Data flow
 
 1. The composition root loads `AppConfig` and initializes logging.
-2. It constructs a provider, a tool registry, a permission policy, an event sink, and a context
+2. It constructs the OS primitives, a permission policy, and the capability `Kernel`.
+3. It builds the tool registry on top of the kernel, plus a provider, an event sink, and a context
    strategy, then builds an `AgentLoop`.
-3. The agent asks the provider for a streamed response.
-4. Text deltas are emitted as events; tool calls are permission-checked and invoked.
-5. Tool results are appended as messages and the loop repeats until the model stops requesting
+4. The agent asks the provider for a streamed response.
+5. Text deltas are emitted as events; tool calls are invoked.
+6. Tools call the kernel's `read`, `write`, or `execute` operation; the kernel authorizes the
+   concrete resource target before touching the operating system.
+7. Tool results are appended as messages and the loop repeats until the model stops requesting
    tools or the step limit is reached.
 
 ## Single definition

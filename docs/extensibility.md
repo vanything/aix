@@ -8,9 +8,12 @@ changes are required.
 | Trait | Location | Purpose |
 | --- | --- | --- |
 | `Tool` | `aix_core::tool` | Model-callable capability |
+| `Primitive` | `aix_core::primitive` | Unified read/write/execute backend |
+| `Extension` | `aix_extensions` | Unified extension capability |
+| `ExtensionPolicy` | `aix_extensions` | Extension authorization |
 | `Provider` | `aix_core::provider` | LLM backend |
 | `SessionStore` | `aix_core::session` | Conversation persistence |
-| `PermissionPolicy` | `aix_core::policy` | Allow/deny decisions |
+| `PermissionPolicy` | `aix_core::policy` | Primitive allow/deny decisions |
 | `EventSink` | `aix_core::event` | Consume agent events (UI, logging, tests) |
 | `ContextStrategy` | `aix_core::context` | Build/compact the message context |
 
@@ -24,10 +27,18 @@ changes are required.
    ```
 
 2. Implement `Tool`, deriving the schema with `schema_of::<Args>()`.
-3. Register it in the tool builder at the composition root.
+3. Call `Kernel` for any read, write, or execute work.
+4. Use `aix-extensions` for network or UI capabilities; do not add them to `Kernel`.
+5. Register it in the tool builder at the composition root.
 
 Tools should compose `read`, `write`, and `exec` wherever possible instead of adding new I/O
 primitives.
+
+## Adding an extension capability
+
+1. Add a trait, request/response types, options, and a policy in `aix-extensions`.
+2. Keep it out of `aix-core`'s `Capability`, `Resource`, and `Kernel`.
+3. Wire the extension at the composition root when a model-facing tool needs it.
 
 ## Adding a provider
 

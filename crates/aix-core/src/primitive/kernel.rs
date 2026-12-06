@@ -1,0 +1,299 @@
+use std::sync::Arc;
+
+use crate::audit::{AuditDecision, AuditEvent, AuditSink};
+use crate::policy::{PermissionDecision, PermissionPolicy, PermissionRequest};
+
+use super::capability::Capability;
+use super::error::PrimitiveError;
+use super::request::{ExecRequest, PrimitiveRequest, ReadRequest, Resource, WriteRequest};
+use super::response::{ExecOutput, PrimitiveOutput, ReadOutput, WriteOutput};
+use super::traits::Primitive;
+
+pub struct Kernel {
+    reader: Arc<dyn Primitive>,
+    writer: Arc<dyn Primitive>,
+    runner: Arc<dyn Primitive>,
+    policy: Arc<dyn PermissionPolicy>,
+    audit: Option<Arc<dyn AuditSink>>,
+    session: Option<String>,
+}
+
+impl Kernel {
+    pub fn new(
+        reader: Arc<dyn Primitive>,
+        writer: Arc<dyn Primitive>,
+        runner: Arc<dyn Primitive>,
+        policy: Arc<dyn PermissionPolicy>,
+    ) -> Self {
+        Self {
+            reader,
+            writer,
+            runner,
+            policy,
+            audit: None,
+            session: None,
+        }
+    }
+
+    pub fn with_session(mut self, session: Option<String>) -> Self {
+        self.session = session;
+        self
+    }
+
+    pub fn with_audit(mut self, audit: Option<Arc<dyn AuditSink>>) -> Self {
+        self.audit = audit;
+        self
+    }
+
+    fn authorize(&self, capability: Capability, resource: Resource) -> Result<(), PrimitiveError> {
+        let request = PermissionRequest {
+            capability,
+            resource: resource.clone(),
+            session: self.session.clone(),
+        };
+        let decision = self.policy.check(&request);
+
+        if let Some(audit) = &self.audit {
+            audit.record(AuditEvent {
+                capability,
+                resource,
+                decision: match &decision {
+                    PermissionDecision::Allow => AuditDecision::Allow,
+                    PermissionDecision::Deny { reason } => AuditDecision::Deny {
+                        reason: reason.clone(),
+                    },
+                },
+                session: self.session.clone(),
+            });
+        }
+
+        match decision {
+            PermissionDecision::Allow => Ok(()),
+            PermissionDecision::Deny { reason } => Err(PrimitiveError::Denied(reason)),
+        }
+    }
+
+    async fn invoke(&self, request: PrimitiveRequest) -> Result<PrimitiveOutput, PrimitiveError> {
+        let capability = request.capability();
+        self.authorize(capability, request.resource())?;
+        let primitive = match capability {
+            Capability::Read => &self.reader,
+            Capability::Write => &self.writer,
+            Capability::Execute => &self.runner,
+        };
+        primitive.invoke(request).await
+    }
+
+    pub async fn read(&self, request: ReadRequest) -> Result<ReadOutput, PrimitiveError> {
+        match self.invoke(PrimitiveRequest::Read(request)).await? {
+            PrimitiveOutput::Read(output) => Ok(output),
+            _ => Err(PrimitiveError::Failed(
+                "unexpected primitive output".to_string(),
+            )),
+        }
+    }
+
+    pub async fn write(&self, request: WriteRequest) -> Result<WriteOutput, PrimitiveError> {
+        match self.invoke(PrimitiveRequest::Write(request)).await? {
+            PrimitiveOutput::Write(output) => Ok(output),
+            _ => Err(PrimitiveError::Failed(
+                "unexpected primitive output".to_string(),
+            )),
+        }
+    }
+
+    pub async fn execute(&self, request: ExecRequest) -> Result<ExecOutput, PrimitiveError> {
+        match self.invoke(PrimitiveRequest::Execute(request)).await? {
+            PrimitiveOutput::Execute(output) => Ok(output),
+            _ => Err(PrimitiveError::Failed(
+                "unexpected primitive output".to_string(),
+            )),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
+    use crate::audit::{AuditDecision, AuditEvent, AuditSink};
+    use crate::policy::AllowAll;
+    use crate::primitive::{ExecRequest, PrimitiveOutput, ReadRequest};
+    #[derive(Default)]
+    struct MockRead {
+        calls: Arc<AtomicUsize>,
+    }
+
+    #[async_trait::async_trait]
+    impl Primitive for MockRead {
+        fn capability(&self) -> Capability {
+            Capability::Read
+        }
+
+        async fn invoke(
+            &self,
+            request: PrimitiveRequest,
+        ) -> Result<PrimitiveOutput, PrimitiveError> {
+            match request {
+                PrimitiveRequest::Read(_) => {
+                    self.calls.fetch_add(1, Ordering::SeqCst);
+                    Ok(PrimitiveOutput::Read(ReadOutput::Text {
+                        content: "ok".to_string(),
+                        truncated: false,
+                    }))
+                }
+                _ => Err(PrimitiveError::Failed("unexpected request".to_string())),
+            }
+        }
+    }
+
+    struct MockWrite;
+
+    #[async_trait::async_trait]
+    impl Primitive for MockWrite {
+        fn capability(&self) -> Capability {
+            Capability::Write
+        }
+
+        async fn invoke(
+            &self,
+            request: PrimitiveRequest,
+        ) -> Result<PrimitiveOutput, PrimitiveError> {
+            match request {
+                PrimitiveRequest::Write(_) => {
+                    Ok(PrimitiveOutput::Write(WriteOutput { bytes_written: 0 }))
+                }
+                _ => Err(PrimitiveError::Failed("unexpected request".to_string())),
+            }
+        }
+    }
+
+    struct MockExec;
+
+    #[async_trait::async_trait]
+    impl Primitive for MockExec {
+        fn capability(&self) -> Capability {
+            Capability::Execute
+        }
+
+        async fn invoke(
+            &self,
+            request: PrimitiveRequest,
+        ) -> Result<PrimitiveOutput, PrimitiveError> {
+            match request {
+                PrimitiveRequest::Execute(_) => Ok(PrimitiveOutput::Execute(ExecOutput {
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    exit_code: Some(0),
+                    stdout_truncated: false,
+                    stderr_truncated: false,
+                })),
+                _ => Err(PrimitiveError::Failed("unexpected request".to_string())),
+            }
+        }
+    }
+
+    struct DenyAll;
+
+    impl PermissionPolicy for DenyAll {
+        fn check(&self, _request: &PermissionRequest) -> PermissionDecision {
+            PermissionDecision::Deny {
+                reason: "denied".to_string(),
+            }
+        }
+    }
+
+    #[derive(Default)]
+    struct RecordingAudit {
+        events: Mutex<Vec<AuditEvent>>,
+    }
+
+    impl AuditSink for RecordingAudit {
+        fn record(&self, event: AuditEvent) {
+            self.events.lock().unwrap().push(event);
+        }
+    }
+
+    fn kernel(policy: Arc<dyn PermissionPolicy>, calls: Arc<AtomicUsize>) -> Kernel {
+        Kernel::new(
+            Arc::new(MockRead { calls }),
+            Arc::new(MockWrite),
+            Arc::new(MockExec),
+            policy,
+        )
+    }
+
+    fn read_request() -> ReadRequest {
+        ReadRequest {
+            path: std::path::PathBuf::from("file.txt"),
+            offset: 0,
+            limit: None,
+            column: 0,
+        }
+    }
+
+    #[tokio::test]
+    async fn denies_before_invoking_the_primitive() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let kernel = kernel(Arc::new(DenyAll), calls.clone());
+        let result = kernel.read(read_request()).await;
+        assert!(matches!(result, Err(PrimitiveError::Denied(_))));
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn allows_and_invokes_the_primitive() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let kernel = kernel(Arc::new(AllowAll), calls.clone());
+        let result = kernel.read(read_request()).await;
+        assert!(result.is_ok());
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn execute_dispatches_commands() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let kernel = kernel(Arc::new(AllowAll), calls);
+        let result = kernel
+            .execute(ExecRequest {
+                command: "echo hi".to_string(),
+                cwd: None,
+                timeout_secs: 30,
+                ..ExecRequest::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(result.exit_code, Some(0));
+    }
+
+    #[tokio::test]
+    async fn records_allow_decisions() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let audit = Arc::new(RecordingAudit::default());
+        let kernel =
+            kernel(Arc::new(AllowAll), calls).with_audit(Some(audit.clone() as Arc<dyn AuditSink>));
+
+        kernel.read(read_request()).await.unwrap();
+
+        let events = audit.events.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert!(matches!(events[0].decision, AuditDecision::Allow));
+    }
+
+    #[tokio::test]
+    async fn records_deny_decisions() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let audit = Arc::new(RecordingAudit::default());
+        let kernel =
+            kernel(Arc::new(DenyAll), calls).with_audit(Some(audit.clone() as Arc<dyn AuditSink>));
+
+        let result = kernel.read(read_request()).await;
+        assert!(result.is_err());
+
+        let events = audit.events.lock().unwrap();
+        assert_eq!(events.len(), 1);
+        assert!(matches!(events[0].decision, AuditDecision::Deny { .. }));
+    }
+}

@@ -1,3 +1,5 @@
+use crate::primitive::{Capability, Resource};
+
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub enum PermissionDecision {
@@ -7,6 +9,7 @@ pub enum PermissionDecision {
 
 #[derive(Debug, Clone)]
 pub struct PermissionRequest {
-    pub tool: String,
-    pub summary: String,
+    pub capability: Capability,
+    pub resource: Resource,
+    pub session: Option<String>,
 }
