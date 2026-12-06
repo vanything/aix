@@ -1,7 +1,19 @@
 # Documentation
 
-This directory holds all project documentation.
+All project documentation lives in this directory.
 
 | Document | Description |
 | --- | --- |
-| [architecture.md](architecture.md) | Architecture and directory conventions |
+| [vision.md](vision.md) | Goals, non-goals, and the three-primitive philosophy |
+| [principles.md](principles.md) | Engineering and architecture principles |
+| [architecture.md](architecture.md) | Layered architecture, crates, and dependency rules |
+| [extensibility.md](extensibility.md) | Extension points and how to add new capabilities |
+| [primitives.md](primitives.md) | Precise semantics of read, write, and exec |
+| [tools.md](tools.md) | Tool trait, schemas, and tool profiles |
+| [agent-loop.md](agent-loop.md) | The agent loop, streaming, and cancellation |
+| [providers.md](providers.md) | Provider abstraction and OpenAI-compatible support |
+| [sessions.md](sessions.md) | JSONL session format, resume, and compaction |
+| [configuration.md](configuration.md) | Configuration model and precedence |
+| [logging.md](logging.md) | Tracing setup and log output conventions |
+| [security.md](security.md) | Path, command, and secret-safety rules |
+| [roadmap.md](roadmap.md) | Phased implementation plan |

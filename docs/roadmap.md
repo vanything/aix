@@ -1,0 +1,50 @@
+# Roadmap
+
+## Phase 0 — Foundations
+
+- Documentation and workspace conventions.
+- Crate skeleton: core, tools, provider, session, config, logging, CLI.
+- Shared lints, metadata, and dependency management.
+
+## Phase 1 — Primitive kernel
+
+- `read`, `write`, `exec` atoms with tests.
+- `Tool` trait, `ToolRegistry`, schema generation.
+- Path guard and workspace confinement.
+
+## Phase 2 — Provider
+
+- OpenAI-compatible streaming provider.
+- SSE parsing and event mapping.
+- Provider factory and options.
+
+## Phase 3 — Agent runtime
+
+- Agent loop with tool execution and step limit.
+- `AgentEvent` and `EventSink`.
+- JSONL session store and resume.
+
+## Phase 4 — Configuration and policy
+
+- Layered `AppConfig` loader.
+- Permission policies and interactive approval.
+- Logging configuration.
+
+## Phase 5 — CLI
+
+- `aix` interactive REPL.
+- `aix run "<prompt>"` headless mode.
+- Slash commands: `/help`, `/clear`, `/model`, `/session`.
+
+## Phase 6 — Composites and context
+
+- `edit`, `list`, `glob`, `grep` tools.
+- Context compaction and summarization.
+- Token accounting.
+
+## Phase 7 — Beyond the core
+
+- TUI surface.
+- Sub-agents and task decomposition.
+- MCP or other external tool bridges.
+- OS sandbox for execution.

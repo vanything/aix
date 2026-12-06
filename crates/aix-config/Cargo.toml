@@ -1,0 +1,17 @@
+[package]
+name = "aix-config"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aix-provider.workspace = true
+aix-tools.workspace = true
+aix-session.workspace = true
+aix-logging.workspace = true
+serde.workspace = true
+toml.workspace = true
+directories.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

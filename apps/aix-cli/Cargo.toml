@@ -2,13 +2,21 @@
 name = "aix-cli"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
-license.workspace = true
-repository.workspace = true
 
 [[bin]]
 name = "aix"
-path = "src/main.rs"
+path = "src/bin/aix.rs"
 
 [dependencies]
-aix-core = { workspace = true }
+aix-core.workspace = true
+aix-tools.workspace = true
+aix-provider.workspace = true
+aix-config.workspace = true
+aix-session.workspace = true
+aix-logging.workspace = true
+clap.workspace = true
+tokio.workspace = true
+anyhow.workspace = true
+
+[lints]
+workspace = true

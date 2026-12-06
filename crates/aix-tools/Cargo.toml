@@ -1,0 +1,16 @@
+[package]
+name = "aix-tools"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aix-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+async-trait.workspace = true
+tokio.workspace = true
+globset.workspace = true
+
+[lints]
+workspace = true

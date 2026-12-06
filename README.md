@@ -1,24 +1,39 @@
 # aix
 
-A Rust workspace project.
+A minimal Rust AI agent built on three primitive capabilities: read, write, and exec.
+
+Every higher-level tool is a composition of those primitives, and every extension point is a
+trait defined once in `aix-core`.
 
 ## Structure
 
 | Path | Purpose |
 | --- | --- |
-| `apps/` | All executables (bin crates) |
-| `crates/` | All libraries (lib crates) |
+| `apps/` | Executable packages (shared `lib.rs` + `src/bin/*.rs`) |
+| `crates/` | Libraries (domain, tools, providers, config, session, logging) |
 | `docs/` | All documentation |
 
 ## Quick start
 
 ```sh
 cargo build --workspace
-cargo run -p aix-cli
+cargo run -p aix-cli --bin aix
 ```
 
-## Conventions
+Configure a provider through `aix.toml` (or `AIX_CONFIG`), then run interactively or once:
 
-- Dependencies are defined centrally in the root `Cargo.toml` under `[workspace.dependencies]`.
-- Uses `resolver = "3"` and `edition = "2024"`.
-- See [AGENTS.md](AGENTS.md) for development conventions and [docs/README.md](docs/README.md) for the documentation index.
+```sh
+aix
+aix run "list the files in this directory"
+```
+
+## Design
+
+- **Primitives first**: `read`, `write`, `exec`; everything else composes them.
+- **Ports and adapters**: `aix-core` defines domain types and traits; other crates implement them.
+- **Single definition**: shared types and traits exist exactly once in `aix-core`.
+- **Explicit registration**: tools and providers are registered at the composition root.
+
+## Documentation
+
+See [docs/README.md](docs/README.md). Development conventions are in [AGENTS.md](AGENTS.md).

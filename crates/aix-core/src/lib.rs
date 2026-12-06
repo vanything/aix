@@ -1,6 +1,12 @@
-//! Core library for aix.
+#![forbid(unsafe_code)]
+//! Core domain model, ports, and the agent loop for aix.
 
-/// Returns the crate version.
-pub fn version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
-}
+pub mod agent;
+pub mod context;
+pub mod error;
+pub mod event;
+pub mod message;
+pub mod policy;
+pub mod provider;
+pub mod session;
+pub mod tool;
