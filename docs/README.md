@@ -21,3 +21,4 @@ All project documentation lives in this directory.
 | [security.md](security.md) | Path, command, and secret-safety rules |
 | [sandbox.md](sandbox.md) | OS-level sandbox design for `execute` |
 | [roadmap.md](roadmap.md) | Phased implementation plan |
+| [progress.md](progress.md) | Current status, validation, and next steps |

@@ -29,10 +29,15 @@ pub trait Tool: Send + Sync {
 | Profile | Tools |
 | --- | --- |
 | Minimal | `read`, `write`, `exec` |
-| Standard | `read`, `write`, `exec`, `edit`, `list`, `glob`, `grep` |
+| Standard | `read`, `write`, `exec`, `edit`, `apply_patch`, `list`, `glob`, `grep` |
 
 The standard profile adds model-facing conveniences. Every tool calls `Kernel`, so capability
 checks apply to composites as well as atoms.
+
+- `apply_patch` applies an ordered list of exact `{old, new}` replacements to one text file and
+  writes the result only after every replacement succeeds.
+- `glob` and `grep` walk in parallel, honor `.gitignore`/`.ignore`, skip symlinks, stop at 1000
+  results, and observe cancellation.
 
 ## Registry
 

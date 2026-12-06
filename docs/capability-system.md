@@ -75,7 +75,7 @@ They are **not** part of `Kernel` and cannot add variants to the primitive `Capa
 | Primitive kernel | `aix-core` | `read`/`write`/`execute`, primitive traits, policies, agent loop |
 | Primitive adapters | `aix-primitives` | Filesystem and process implementations |
 | Extension capabilities | `aix-extensions` | `net`, `ui`, and future extension ports/policies |
-| Model-facing tools | `aix-tools` | `read`, `write`, `exec`, `edit`, `list`, `glob`, `grep` |
+| Model-facing tools | `aix-tools` | `read`, `write`, `exec`, `edit`, `apply_patch`, `list`, `glob`, `grep` |
 | Composition root | `aix-cli` | Builds primitives, policy, kernel, tools, provider |
 
 ## Policies

@@ -10,18 +10,20 @@ use aix_core::cancel::CancelToken;
 use aix_core::context::{Budget, ContextBuilder};
 use aix_core::error::{AgentError, ProviderError, ToolError};
 use aix_core::event::{AgentEvent, EventSink};
-use aix_core::message::{Content, Message};
+use aix_core::message::{Content, Message, Role};
 use aix_core::provider::{ChatRequest, EventStream, Provider, StreamEvent};
 use aix_core::tool::{Tool, ToolContext, ToolOutput, ToolRegistry};
 
 struct ScriptedProvider {
     responses: Mutex<VecDeque<Vec<StreamEvent>>>,
+    requests: Mutex<Vec<ChatRequest>>,
 }
 
 impl ScriptedProvider {
     fn new(responses: Vec<Vec<StreamEvent>>) -> Self {
         Self {
             responses: Mutex::new(responses.into()),
+            requests: Mutex::new(Vec::new()),
         }
     }
 }
@@ -32,7 +34,8 @@ impl Provider for ScriptedProvider {
         "scripted"
     }
 
-    async fn stream(&self, _request: ChatRequest) -> Result<EventStream, ProviderError> {
+    async fn stream(&self, request: ChatRequest) -> Result<EventStream, ProviderError> {
+        self.requests.lock().unwrap().push(request);
         let events = self
             .responses
             .lock()
@@ -149,6 +152,7 @@ fn build_agent(
         max_steps,
         budget: Budget::default(),
         cancel: CancelToken::new(),
+        system_prompt: None,
     }
 }
 
@@ -284,6 +288,28 @@ async fn stops_after_max_steps() {
     let result = agent.run(&mut state).await;
     assert!(matches!(result, Err(AgentError::MaxStepsExceeded)));
     assert_eq!(calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn prepends_the_system_prompt() {
+    let provider = Arc::new(ScriptedProvider::new(vec![vec![
+        StreamEvent::TextDelta {
+            text: "ok".to_string(),
+        },
+        StreamEvent::Done,
+    ]]));
+    let sink = Arc::new(RecordingSink::default());
+    let events: Arc<dyn EventSink> = sink.clone();
+    let mut agent = build_agent(provider.clone(), ToolRegistry::new(), events, 4);
+    agent.system_prompt = Some("project context".to_string());
+
+    let mut state = AgentState::default();
+    state.messages.push(Message::user("hi"));
+    agent.run(&mut state).await.unwrap();
+
+    let requests = provider.requests.lock().unwrap();
+    assert_eq!(requests[0].messages[0].role, Role::System);
+    assert_eq!(requests[0].messages[0].text(), "project context");
 }
 
 #[tokio::test]

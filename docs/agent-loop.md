@@ -4,7 +4,9 @@ The agent loop turns a conversation plus a tool set into completed work.
 
 ## Loop
 
-1. Build a `ChatRequest` from the session history, context strategy, and tool specifications.
+1. Build a `ChatRequest` from the system prompt, session history, context strategy, and tool
+   specifications. The system prompt is prepended and its estimated tokens are reserved from the
+   context budget.
 2. Call `Provider::stream` and consume `StreamEvent`s.
 3. Accumulate text deltas and tool calls.
 4. Append the assistant message.
@@ -36,7 +38,8 @@ The agent loop turns a conversation plus a tool set into completed work.
 
 ## Guards
 
-- **Step limit** prevents infinite tool loops.
+- **Step limit** prevents infinite tool loops; it is configured with `[agent] max-steps` and
+  defaults to 64.
 - **Cancellation** uses a shared `CancelToken`; the loop, provider stream, and `exec` all observe
   it.
 - **Loop detection** warns when the same tool call repeats (planned).

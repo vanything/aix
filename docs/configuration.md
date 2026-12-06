@@ -35,6 +35,9 @@ model = "llama3.1"
 [tools]
 profile = "standard"
 
+[agent]
+max-steps = 64
+
 [permissions]
 allow-exec = true
 allowed-commands = []          # empty means all commands are allowed
@@ -128,6 +131,17 @@ network = "deny"         # deny | proxy
 - `required`: fail closed when no platform sandbox is available.
 
 The standard interface and platform roadmap are in [sandbox.md](sandbox.md).
+
+## Agent
+
+```toml
+[agent]
+max-steps = 64
+```
+
+`max-steps` caps model turns per request. On startup the CLI also builds a system prompt from
+`AGENTS.md` (or `README.md` when absent) plus a bounded project tree, and passes it to the agent
+loop. The prompt's estimated tokens are reserved from the context budget.
 
 ## Context budget
 

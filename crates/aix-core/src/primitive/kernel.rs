@@ -45,6 +45,10 @@ impl Kernel {
         self
     }
 
+    pub fn authorize_read(&self, path: std::path::PathBuf) -> Result<(), PrimitiveError> {
+        self.authorize(Capability::Read, Resource::Path(path))
+    }
+
     fn authorize(&self, capability: Capability, resource: Resource) -> Result<(), PrimitiveError> {
         let request = PermissionRequest {
             capability,

@@ -24,7 +24,8 @@ Behavior:
   once.
 - `offset`, `limit`, and `column` select an exact window without reading the remaining content.
 - Without an explicit `limit`, at most 4000 lines are returned and the result ends with
-  `[truncated]` if more lines exist.
+  `[truncated]` if more lines exist. An explicit `limit` is honored even when it exceeds 4000, so
+  tools can request an uncapped window intentionally.
 - `column` applies only to the first selected line; later lines start at column 0.
 - Directories return a sorted list of entry names.
 - Reads are subject to path permission rules.
@@ -76,5 +77,5 @@ Behavior:
 - `write` covers creation, editing, and patching outputs.
 - `execute` covers build, test, version control, and process-driven actions.
 
-Composites (`edit`, `list`, `glob`, `grep`) are model-facing conveniences built on the kernel; they
-do not introduce new primitive categories.
+Composites (`edit`, `apply_patch`, `list`, `glob`, `grep`) are model-facing conveniences built on
+the kernel; they do not introduce new primitive categories.

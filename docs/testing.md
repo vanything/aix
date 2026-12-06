@@ -16,7 +16,7 @@
 | `aix-extensions` | HTTP retries and body limits, host policy, UI stub, extension registry |
 | `aix-sandbox` | Sandbox profile defaults, environment scrubbing, fallback behavior, Windows per-command Job assignment, Linux/macOS read confinement tests |
 | `aix-provider` | SSE chunk parsing, fragmented tool-call accumulation, request wire format, retry and streaming |
-| `aix-tools` | Path guard, read/write/edit/exec, nested glob/grep, external command execution, registry workflow |
+| `aix-tools` | Path guard, read/write/edit/apply_patch/exec, ignore-aware nested glob/grep, external command execution, registry workflow |
 | `aix-session` | JSONL append/load/list, titles, deletion, persistence across instances, missing-session errors |
 | `aix-config` | Layered merge and unknown-field rejection |
 | `aix-logging` | Log format defaults |

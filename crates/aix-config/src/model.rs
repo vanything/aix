@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use aix_core::agent::AgentOptions;
 use aix_core::context::ContextOptions;
 use aix_extensions::ExtensionsOptions;
 use aix_logging::LoggingOptions;
@@ -36,6 +37,7 @@ pub struct AppConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<ProviderOptions>,
     pub tools: ToolsOptions,
+    pub agent: AgentOptions,
     pub permissions: PermissionsOptions,
     pub extensions: ExtensionsOptions,
     pub sandbox: SandboxOptions,

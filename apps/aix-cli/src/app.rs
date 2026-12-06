@@ -25,6 +25,7 @@ pub struct CliApp {
     pub kernel: Arc<Kernel>,
     pub tools: Arc<ToolRegistry>,
     pub session: Arc<dyn SessionStore>,
+    pub project_prompt: String,
 }
 
 impl CliApp {
@@ -63,6 +64,7 @@ impl CliApp {
         );
         let tools = Arc::new(build_registry(config.tools.profile, kernel.clone()));
         let session = Arc::new(JsonlSessionStore::new(&config.session));
+        let project_prompt = crate::project::system_prompt(&root);
 
         Ok(Self {
             config,
@@ -71,6 +73,7 @@ impl CliApp {
             kernel,
             tools,
             session,
+            project_prompt,
         })
     }
 
@@ -118,9 +121,14 @@ pub fn build_agent(app: &CliApp) -> AgentLoop {
             .active_options()
             .map(|options| options.model.clone())
             .unwrap_or_default(),
-        max_steps: 32,
+        max_steps: app.config.agent.max_steps,
         budget: app.config.context.budget(),
         cancel: CancelToken::new(),
+        system_prompt: if app.project_prompt.is_empty() {
+            None
+        } else {
+            Some(app.project_prompt.clone())
+        },
     }
 }
 

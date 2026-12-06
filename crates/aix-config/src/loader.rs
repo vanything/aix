@@ -148,6 +148,13 @@ mod tests {
     }
 
     #[test]
+    fn parses_agent_options() {
+        let config: AppConfig = toml::from_str("[agent]\nmax-steps = 128\n").unwrap();
+        assert_eq!(config.agent.max_steps, 128);
+        assert_eq!(AppConfig::default().agent.max_steps, 64);
+    }
+
+    #[test]
     fn rejects_unknown_fields() {
         let result: Result<AppConfig, _> = toml::from_str("[provider]\nunknown = 1\n");
         assert!(result.is_err());

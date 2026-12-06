@@ -54,6 +54,24 @@ async fn standard_registry_supports_core_workflow() {
         .unwrap();
     assert_eq!(output.content, "hello aix");
 
+    let apply_patch = registry.get("apply_patch").unwrap().clone();
+    apply_patch
+        .invoke(
+            &ctx,
+            serde_json::json!({
+                "path": "a.txt",
+                "edits": [{"old": "aix", "new": "patch"}]
+            }),
+        )
+        .await
+        .unwrap();
+
+    let output = read
+        .invoke(&ctx, serde_json::json!({"path": "a.txt"}))
+        .await
+        .unwrap();
+    assert_eq!(output.content, "hello patch");
+
     let list = registry.get("list").unwrap().clone();
     let output = list
         .invoke(&ctx, serde_json::json!({"path": "."}))

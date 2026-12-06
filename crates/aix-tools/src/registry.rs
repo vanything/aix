@@ -6,7 +6,7 @@ use aix_core::primitive::Kernel;
 use aix_core::tool::ToolRegistry;
 
 use crate::atom::{ExecTool, ReadTool, WriteTool};
-use crate::composite::{EditTool, GlobTool, GrepTool, ListTool};
+use crate::composite::{ApplyPatchTool, EditTool, GlobTool, GrepTool, ListTool};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -29,6 +29,7 @@ pub fn build_registry(profile: ToolProfile, kernel: Arc<Kernel>) -> ToolRegistry
     registry.register(Arc::new(ExecTool::new(kernel.clone())));
     if profile == ToolProfile::Standard {
         registry.register(Arc::new(EditTool::new(kernel.clone())));
+        registry.register(Arc::new(ApplyPatchTool::new(kernel.clone())));
         registry.register(Arc::new(ListTool::new(kernel.clone())));
         registry.register(Arc::new(GlobTool::new(kernel.clone())));
         registry.register(Arc::new(GrepTool::new(kernel)));

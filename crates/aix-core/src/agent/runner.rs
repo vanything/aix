@@ -21,6 +21,7 @@ pub struct AgentLoop {
     pub max_steps: usize,
     pub budget: Budget,
     pub cancel: CancelToken,
+    pub system_prompt: Option<String>,
 }
 
 impl AgentLoop {
@@ -43,9 +44,23 @@ impl AgentLoop {
                 })
                 .collect();
 
+            let system_tokens = self
+                .system_prompt
+                .as_ref()
+                .map(|prompt| prompt.chars().count().div_ceil(4))
+                .unwrap_or(0);
+            let budget = Budget {
+                max_tokens: self.budget.max_tokens.saturating_sub(system_tokens),
+            };
+            let mut messages = Vec::new();
+            if let Some(prompt) = &self.system_prompt {
+                messages.push(Message::system(prompt.clone()));
+            }
+            messages.extend(self.context.build(&state.messages, budget));
+
             let request = ChatRequest {
                 model: self.model.clone(),
-                messages: self.context.build(&state.messages, self.budget),
+                messages,
                 tools,
             };
 

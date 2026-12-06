@@ -38,7 +38,7 @@
 
 ## Phase 6 — Composites and context
 
-- `edit`, `list`, `glob`, `grep` tools.
+- `edit`, `apply_patch`, `list`, `glob`, `grep` tools.
 - Context compaction and summarization.
 - Token accounting.
 

@@ -65,7 +65,8 @@ impl Primitive for OsRead {
         let file = tokio::fs::File::open(&path).await?;
         let reader = BufReader::new(file);
         let mut lines = reader.lines();
-        let limit = request.limit.unwrap_or(MAX_READ_LINES).min(MAX_READ_LINES);
+        let requested_limit = request.limit;
+        let limit = requested_limit.unwrap_or(MAX_READ_LINES);
         let mut selected = Vec::new();
         let mut index = 0usize;
         let mut truncated = false;
@@ -76,10 +77,7 @@ impl Primitive for OsRead {
                 continue;
             }
             if selected.len() >= limit {
-                truncated = request
-                    .limit
-                    .map(|value| value > MAX_READ_LINES)
-                    .unwrap_or(true);
+                truncated = requested_limit.is_none();
                 break;
             }
             let line = if selected.is_empty() && request.column > 0 {
@@ -272,6 +270,37 @@ mod tests {
             ReadOutput::Text { content, truncated } => {
                 assert!(truncated);
                 assert_eq!(content.lines().count(), MAX_READ_LINES);
+            }
+            _ => panic!("expected text output"),
+        }
+    }
+
+    #[tokio::test]
+    async fn explicit_limit_can_exceed_default_cap() {
+        let dir = tempfile::tempdir().unwrap();
+        let content = (0..MAX_READ_LINES + 5)
+            .map(|index| format!("line{index}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        tokio::fs::write(dir.path().join("big.txt"), content)
+            .await
+            .unwrap();
+        let reader = OsRead::new(dir.path().to_path_buf());
+        match read(
+            &reader,
+            ReadRequest {
+                path: PathBuf::from("big.txt"),
+                offset: 0,
+                limit: Some(MAX_READ_LINES + 5),
+                column: 0,
+            },
+        )
+        .await
+        .unwrap()
+        {
+            ReadOutput::Text { content, truncated } => {
+                assert!(!truncated);
+                assert_eq!(content.lines().count(), MAX_READ_LINES + 5);
             }
             _ => panic!("expected text output"),
         }
