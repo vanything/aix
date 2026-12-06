@@ -3,7 +3,7 @@ use std::sync::Arc;
 use futures_util::StreamExt;
 
 use crate::context::{Budget, ContextStrategy};
-use crate::error::{AgentError, ToolError};
+use crate::error::AgentError;
 use crate::event::{AgentEvent, EventSink};
 use crate::message::{Content, Message, Role, ToolCall, ToolResult};
 use crate::policy::{PermissionDecision, PermissionPolicy, PermissionRequest};
@@ -99,14 +99,18 @@ impl AgentLoop {
                 });
 
                 let output = match decision {
-                    PermissionDecision::Allow => {
-                        let tool = self
-                            .tools
-                            .get(&call.name)
-                            .ok_or_else(|| ToolError::NotFound(call.name.clone()))?;
-                        tool.invoke(&self.tool_context(), call.arguments.clone())
-                            .await?
-                    }
+                    PermissionDecision::Allow => match self.tools.get(&call.name) {
+                        Some(tool) => {
+                            match tool
+                                .invoke(&self.tool_context(), call.arguments.clone())
+                                .await
+                            {
+                                Ok(output) => output,
+                                Err(error) => ToolOutput::error(error.to_string()),
+                            }
+                        }
+                        None => ToolOutput::error(format!("tool not found: {}", call.name)),
+                    },
                     PermissionDecision::Deny { reason } => ToolOutput::error(reason),
                 };
 

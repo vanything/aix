@@ -89,3 +89,23 @@ impl Tool for ExecTool {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn captures_stdout_and_exit_code() {
+        let ctx = ToolContext {
+            cwd: std::env::temp_dir(),
+            session_id: None,
+        };
+        let output = ExecTool::new()
+            .invoke(&ctx, serde_json::json!({"command": "echo hello"}))
+            .await
+            .unwrap();
+        assert!(output.content.contains("hello"));
+        assert!(output.content.contains("[exit] 0"));
+        assert!(!output.is_error);
+    }
+}

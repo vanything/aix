@@ -41,3 +41,21 @@ fn normalize(path: &Path) -> PathBuf {
     }
     output
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allows_paths_inside_base() {
+        let base = std::env::temp_dir();
+        let resolved = resolve_within(&base, "file.txt").unwrap();
+        assert!(resolved.ends_with("file.txt"));
+    }
+
+    #[test]
+    fn rejects_parent_escape() {
+        let base = std::env::temp_dir().join("aix-guard-base");
+        assert!(resolve_within(&base, "../outside.txt").is_err());
+    }
+}

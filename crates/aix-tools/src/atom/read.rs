@@ -71,3 +71,47 @@ impl Tool for ReadTool {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn context(dir: &std::path::Path) -> ToolContext {
+        ToolContext {
+            cwd: dir.to_path_buf(),
+            session_id: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn reads_a_slice_of_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        tokio::fs::write(dir.path().join("a.txt"), "l1\nl2\nl3\n")
+            .await
+            .unwrap();
+        let output = ReadTool::new()
+            .invoke(
+                &context(dir.path()),
+                serde_json::json!({"path": "a.txt", "offset": 1, "limit": 1}),
+            )
+            .await
+            .unwrap();
+        assert_eq!(output.content, "l2");
+    }
+
+    #[tokio::test]
+    async fn lists_a_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        tokio::fs::write(dir.path().join("b.txt"), "b")
+            .await
+            .unwrap();
+        tokio::fs::write(dir.path().join("a.txt"), "a")
+            .await
+            .unwrap();
+        let output = ReadTool::new()
+            .invoke(&context(dir.path()), serde_json::json!({"path": "."}))
+            .await
+            .unwrap();
+        assert_eq!(output.content, "a.txt\nb.txt");
+    }
+}

@@ -6,3 +6,13 @@ pub enum LogFormat {
     Compact,
     Json,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_to_pretty() {
+        assert!(matches!(LogFormat::default(), LogFormat::Pretty));
+    }
+}

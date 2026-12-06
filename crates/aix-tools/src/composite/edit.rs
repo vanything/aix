@@ -60,3 +60,50 @@ impl Tool for EditTool {
         Ok(ToolOutput::ok(format!("edited {}", path.display())))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn replaces_the_first_match() {
+        let dir = tempfile::tempdir().unwrap();
+        tokio::fs::write(dir.path().join("a.txt"), "foo bar foo")
+            .await
+            .unwrap();
+        let ctx = ToolContext {
+            cwd: dir.path().to_path_buf(),
+            session_id: None,
+        };
+        EditTool::new()
+            .invoke(
+                &ctx,
+                serde_json::json!({"path": "a.txt", "old": "foo", "new": "baz"}),
+            )
+            .await
+            .unwrap();
+        let content = tokio::fs::read_to_string(dir.path().join("a.txt"))
+            .await
+            .unwrap();
+        assert_eq!(content, "baz bar foo");
+    }
+
+    #[tokio::test]
+    async fn fails_when_old_text_is_missing() {
+        let dir = tempfile::tempdir().unwrap();
+        tokio::fs::write(dir.path().join("a.txt"), "foo")
+            .await
+            .unwrap();
+        let ctx = ToolContext {
+            cwd: dir.path().to_path_buf(),
+            session_id: None,
+        };
+        let result = EditTool::new()
+            .invoke(
+                &ctx,
+                serde_json::json!({"path": "a.txt", "old": "missing", "new": "x"}),
+            )
+            .await;
+        assert!(result.is_err());
+    }
+}

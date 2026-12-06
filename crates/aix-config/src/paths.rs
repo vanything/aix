@@ -1,7 +1,18 @@
 use std::path::PathBuf;
 
-use directories::ProjectDirs;
+use directories::BaseDirs;
 
 pub fn global_config_path() -> Option<PathBuf> {
-    ProjectDirs::from("io", "aix", "aix").map(|dirs| dirs.config_dir().join("config.toml"))
+    BaseDirs::new().map(|dirs| dirs.home_dir().join(".aix").join("config.toml"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn global_config_path_is_under_home() {
+        let path = global_config_path().expect("home directory");
+        assert!(path.ends_with(".aix/config.toml"));
+    }
 }

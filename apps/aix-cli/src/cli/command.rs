@@ -1,11 +1,8 @@
-use clap::Parser;
-
 use crate::app::{CliApp, build_agent};
 
 use super::args::{Cli, Command};
 
-pub fn run(app: CliApp) -> anyhow::Result<()> {
-    let cli = Cli::parse();
+pub fn run(app: CliApp, cli: Cli) -> anyhow::Result<()> {
     match cli.command {
         Some(Command::Run { prompt }) => {
             let agent = build_agent(&app);

@@ -12,8 +12,10 @@ All project documentation lives in this directory.
 | [tools.md](tools.md) | Tool trait, schemas, and tool profiles |
 | [agent-loop.md](agent-loop.md) | The agent loop, streaming, and cancellation |
 | [providers.md](providers.md) | Provider abstraction and OpenAI-compatible support |
+| [provider-configuration.md](provider-configuration.md) | Minimal provider config and casing rules |
 | [sessions.md](sessions.md) | JSONL session format, resume, and compaction |
 | [configuration.md](configuration.md) | Configuration model and precedence |
 | [logging.md](logging.md) | Tracing setup and log output conventions |
+| [testing.md](testing.md) | Unit and integration test layout and coverage |
 | [security.md](security.md) | Path, command, and secret-safety rules |
 | [roadmap.md](roadmap.md) | Phased implementation plan |

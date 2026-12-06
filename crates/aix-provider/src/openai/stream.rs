@@ -25,12 +25,16 @@ pub fn wire_request(options: &ProviderOptions, request: &ChatRequest) -> serde_j
     } else {
         request.model.clone()
     };
-    serde_json::json!({
+
+    let mut body = serde_json::json!({
         "model": model,
         "messages": messages,
-        "tools": tools,
         "stream": true,
-    })
+    });
+    if !tools.is_empty() {
+        body["tools"] = serde_json::Value::Array(tools);
+    }
+    body
 }
 
 fn wire_messages(message: &Message) -> Vec<serde_json::Value> {
@@ -71,4 +75,70 @@ fn wire_messages(message: &Message) -> Vec<serde_json::Value> {
         value["content"] = serde_json::Value::Null;
     }
     vec![value]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use aix_core::provider::ToolSpec;
+
+    fn options() -> ProviderOptions {
+        ProviderOptions {
+            base_url: "http://localhost".to_string(),
+            api_key: None,
+            model: "default-model".to_string(),
+        }
+    }
+
+    #[test]
+    fn uses_request_model_and_omits_empty_tools() {
+        let request = ChatRequest {
+            model: "custom-model".to_string(),
+            messages: vec![],
+            tools: vec![],
+        };
+        let body = wire_request(&options(), &request);
+        assert_eq!(body["model"], "custom-model");
+        assert_eq!(body["stream"].as_bool(), Some(true));
+        assert!(body.get("tools").is_none());
+    }
+
+    #[test]
+    fn falls_back_to_options_model_and_maps_tools() {
+        let request = ChatRequest {
+            model: String::new(),
+            messages: vec![Message::user("hi")],
+            tools: vec![ToolSpec {
+                name: "read".to_string(),
+                description: "Read a file.".to_string(),
+                parameters: serde_json::json!({"type": "object"}),
+            }],
+        };
+        let body = wire_request(&options(), &request);
+        assert_eq!(body["model"], "default-model");
+        assert_eq!(body["messages"][0]["role"], "user");
+        assert_eq!(body["messages"][0]["content"], "hi");
+        assert_eq!(body["tools"][0]["function"]["name"], "read");
+    }
+
+    #[test]
+    fn maps_tool_results_to_tool_messages() {
+        let request = ChatRequest {
+            model: "m".to_string(),
+            messages: vec![Message {
+                role: aix_core::message::Role::Tool,
+                content: vec![Content::ToolResult(aix_core::message::ToolResult {
+                    call_id: "call_1".to_string(),
+                    ok: true,
+                    content: "done".to_string(),
+                })],
+            }],
+            tools: vec![],
+        };
+        let body = wire_request(&options(), &request);
+        assert_eq!(body["messages"][0]["role"], "tool");
+        assert_eq!(body["messages"][0]["tool_call_id"], "call_1");
+        assert_eq!(body["messages"][0]["content"], "done");
+    }
 }

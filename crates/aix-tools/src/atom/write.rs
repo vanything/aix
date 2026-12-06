@@ -73,3 +73,37 @@ impl Tool for WriteTool {
         )))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn context(dir: &std::path::Path) -> ToolContext {
+        ToolContext {
+            cwd: dir.to_path_buf(),
+            session_id: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn writes_and_appends() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = WriteTool::new();
+        tool.invoke(
+            &context(dir.path()),
+            serde_json::json!({"path": "nested/a.txt", "content": "one"}),
+        )
+        .await
+        .unwrap();
+        tool.invoke(
+            &context(dir.path()),
+            serde_json::json!({"path": "nested/a.txt", "content": "-two", "append": true}),
+        )
+        .await
+        .unwrap();
+        let content = tokio::fs::read_to_string(dir.path().join("nested/a.txt"))
+            .await
+            .unwrap();
+        assert_eq!(content, "one-two");
+    }
+}

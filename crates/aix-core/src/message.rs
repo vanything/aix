@@ -45,3 +45,24 @@ impl Message {
             .join("")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_concatenates_text_blocks() {
+        let message = Message {
+            role: Role::Assistant,
+            content: vec![Content::text("hello "), Content::text("world")],
+        };
+        assert_eq!(message.text(), "hello world");
+    }
+
+    #[test]
+    fn constructors_set_roles() {
+        assert_eq!(Message::system("s").role, Role::System);
+        assert_eq!(Message::user("u").role, Role::User);
+        assert_eq!(Message::assistant("a").role, Role::Assistant);
+    }
+}

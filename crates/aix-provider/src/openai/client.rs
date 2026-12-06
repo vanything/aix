@@ -34,10 +34,10 @@ impl Provider for OpenAiProvider {
             self.options.base_url.trim_end_matches('/')
         );
         let mut builder = self.client.post(url).json(&body);
-        if let Some(key) = &self.options.api_key {
-            if let Some(key) = resolve_secret(key) {
-                builder = builder.bearer_auth(key);
-            }
+        if let Some(key) = &self.options.api_key
+            && let Some(key) = resolve_secret(key)
+        {
+            builder = builder.bearer_auth(key);
         }
 
         let response = builder

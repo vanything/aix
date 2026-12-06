@@ -69,16 +69,49 @@ impl SessionStore for JsonlSessionStore {
         let mut metas = Vec::new();
         while let Some(entry) = entries.next_entry().await? {
             let path = entry.path();
-            if path.extension().and_then(|extension| extension.to_str()) == Some("jsonl") {
-                if let Some(id) = path.file_stem().and_then(|stem| stem.to_str()) {
-                    metas.push(SessionMeta {
-                        id: id.to_string(),
-                        title: None,
-                        created_at: 0,
-                    });
-                }
+            if path.extension().and_then(|extension| extension.to_str()) == Some("jsonl")
+                && let Some(id) = path.file_stem().and_then(|stem| stem.to_str())
+            {
+                metas.push(SessionMeta {
+                    id: id.to_string(),
+                    title: None,
+                    created_at: 0,
+                });
             }
         }
         Ok(metas)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use aix_core::message::Message;
+
+    #[tokio::test]
+    async fn appends_loads_and_lists_sessions() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = JsonlSessionStore::new(&SessionOptions {
+            dir: Some(dir.path().to_path_buf()),
+        });
+        let id = "session-1".to_string();
+
+        store
+            .append(&id, SessionEvent::Message(Message::user("hello")))
+            .await
+            .unwrap();
+        store
+            .append(&id, SessionEvent::Message(Message::assistant("hi")))
+            .await
+            .unwrap();
+
+        let session = store.load(&id).await.unwrap();
+        assert_eq!(session.messages.len(), 2);
+        assert_eq!(session.messages[0].text(), "hello");
+        assert_eq!(session.messages[1].text(), "hi");
+
+        let metas = store.list().await.unwrap();
+        assert!(metas.iter().any(|meta| meta.id == id));
     }
 }

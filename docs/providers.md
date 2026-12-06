@@ -28,22 +28,40 @@ served by DeepSeek, Ollama, vLLM, and many gateways.
 
 ## Options
 
+Providers are named, with one explicit default:
+
 ```toml
-[provider]
-base_url = "https://api.openai.com/v1"
-api_key = "env:OPENAI_API_KEY"
+default-provider = "openai"
+
+[providers.openai]
+base-url = "https://api.openai.com/v1"
+api-key = "env:OPENAI_API_KEY"
 model = "gpt-4o-mini"
+
+[providers.ollama]
+base-url = "http://localhost:11434/v1"
+model = "llama3.1"
 ```
 
-The provider options type is defined once in `aix-provider` and embedded in `AppConfig`. API keys
-may be supplied directly or resolved from the environment; secrets are never logged.
+Each provider needs only `base-url`, optional `api-key`, and `model`. TOML keys use kebab-case;
+snake_case keys remain accepted as aliases. If no provider is configured, aix writes
+`~/.aix/config.toml` with a `default` provider (`base-url = "http://127.0.0.1:1970/v1"`,
+`model = "auto"`) and uses it; existing providers are never overwritten. Missing `base-url` or
+`model` in an explicit provider also fall back to those values. The provider options type is
+defined once in `aix-provider` and embedded in `AppConfig`. API keys may be supplied directly or
+resolved from the environment; secrets are never logged. The legacy single `[provider]` section is
+normalized to a provider named `default`.
 
 ## Registry
 
-Providers are constructed through a factory keyed by kind. Registration is explicit and lives at
-the composition root.
+Providers are stored by name in `AppConfig.providers`. `default_provider` selects the active one;
+if it is absent and exactly one provider exists, that provider is used. The composition root builds
+the active provider explicitly.
 
 ## Future work
+
+See [provider-configuration.md](provider-configuration.md) for the proposed per-provider fields,
+including `kind`, timeouts, retries, generation parameters, headers, and compatibility options.
 
 - Anthropic Messages API.
 - Retry and backoff with jitter.

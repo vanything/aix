@@ -33,3 +33,49 @@ impl ToolRegistry {
         self.tools.is_empty()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use async_trait::async_trait;
+    use serde_json::{Value, json};
+
+    use crate::error::ToolError;
+    use crate::tool::{ToolContext, ToolOutput};
+
+    struct Dummy {
+        parameters: Value,
+    }
+
+    #[async_trait]
+    impl Tool for Dummy {
+        fn name(&self) -> &'static str {
+            "dummy"
+        }
+
+        fn description(&self) -> &'static str {
+            "A dummy tool."
+        }
+
+        fn parameters(&self) -> &Value {
+            &self.parameters
+        }
+
+        async fn invoke(&self, _ctx: &ToolContext, _args: Value) -> Result<ToolOutput, ToolError> {
+            Ok(ToolOutput::ok("ok"))
+        }
+    }
+
+    #[test]
+    fn registers_and_finds_tools() {
+        let mut registry = ToolRegistry::new();
+        registry.register(Arc::new(Dummy {
+            parameters: json!({"type": "object"}),
+        }));
+        assert_eq!(registry.len(), 1);
+        assert!(!registry.is_empty());
+        assert!(registry.get("dummy").is_some());
+        assert!(registry.get("missing").is_none());
+    }
+}

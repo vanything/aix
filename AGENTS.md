@@ -39,6 +39,8 @@ capabilities: read, write, and exec.
 - Organize code by feature using directories; do not flatten every module into one level.
 - Use the `foo.rs` + `foo/` layout (submodules in a sibling `foo/` directory) instead of
   `mod.rs` entry files.
+- Unit tests live beside the code in `#[cfg(test)]` modules; integration tests live in each
+  crate's `tests/` directory and use only the public API.
 - Keep domain types and port traits in `aix-core`; adapters (tools, provider, session) only
   implement them and must not redefine shared types.
 

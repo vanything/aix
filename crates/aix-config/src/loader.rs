@@ -9,16 +9,16 @@ pub fn load(project: Option<&Path>) -> Result<AppConfig, ConfigError> {
     let mut value = Value::try_from(AppConfig::default())
         .map_err(|error| ConfigError::Parse(error.to_string()))?;
 
-    if let Some(path) = crate::paths::global_config_path() {
-        if path.exists() {
-            merge(&mut value, read_value(&path)?);
-        }
+    if let Some(path) = crate::paths::global_config_path()
+        && path.exists()
+    {
+        merge(&mut value, read_value(&path)?);
     }
 
-    if let Some(path) = project {
-        if path.exists() {
-            merge(&mut value, read_value(path)?);
-        }
+    if let Some(path) = project
+        && path.exists()
+    {
+        merge(&mut value, read_value(path)?);
     }
 
     if let Ok(path) = std::env::var("AIX_CONFIG") {
@@ -28,9 +28,10 @@ pub fn load(project: Option<&Path>) -> Result<AppConfig, ConfigError> {
         }
     }
 
-    let config: AppConfig = value
+    let mut config: AppConfig = value
         .try_into()
         .map_err(|error| ConfigError::Parse(format!("{error}")))?;
+    config.normalize();
     Ok(config)
 }
 
@@ -52,5 +53,79 @@ fn merge(base: &mut Value, overlay: Value) {
             }
         }
         (base, overlay) => *base = overlay,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn merges_named_providers_without_dropping_fields() {
+        let mut base = Value::try_from(AppConfig::default()).unwrap();
+        let overlay: Value = toml::from_str("[providers.ollama]\nmodel = \"custom\"\n").unwrap();
+        merge(&mut base, overlay);
+
+        let mut config: AppConfig = base.try_into().unwrap();
+        config.normalize();
+        assert_eq!(config.providers["ollama"].model, "custom");
+        assert_eq!(
+            config.providers["ollama"].base_url,
+            aix_provider::ProviderOptions::default().base_url
+        );
+        assert_eq!(config.default_provider.as_deref(), Some("ollama"));
+    }
+
+    #[test]
+    fn migrates_legacy_provider_section() {
+        let config: AppConfig = toml::from_str("[provider]\nmodel = \"legacy\"\n").unwrap();
+        let mut config = config;
+        config.normalize();
+        assert_eq!(config.providers["default"].model, "legacy");
+        assert_eq!(config.default_provider.as_deref(), Some("default"));
+    }
+
+    #[test]
+    fn reads_kebab_case_keys() {
+        let mut config: AppConfig =
+            toml::from_str("default-provider = \"a\"\n[providers.a]\nmodel = \"m\"\n").unwrap();
+        config.normalize();
+        assert_eq!(config.default_provider.as_deref(), Some("a"));
+        assert_eq!(config.providers["a"].model, "m");
+    }
+
+    #[test]
+    fn reads_snake_case_aliases() {
+        let mut config: AppConfig = toml::from_str(
+            "default_provider = \"a\"\n[providers.a]\nbase_url = \"http://x\"\nmodel = \"m\"\n",
+        )
+        .unwrap();
+        config.normalize();
+        assert_eq!(config.default_provider.as_deref(), Some("a"));
+        assert_eq!(config.providers["a"].base_url, "http://x");
+    }
+
+    #[test]
+    fn requires_an_explicit_provider() {
+        let mut config = AppConfig::default();
+        config.normalize();
+        assert!(config.providers.is_empty());
+        assert!(config.active_provider().is_err());
+    }
+
+    #[test]
+    fn provider_field_defaults_point_to_local_gateway() {
+        let mut config: AppConfig = toml::from_str("[providers.local]\n").unwrap();
+        config.normalize();
+        let (_, options) = config.active_provider().unwrap();
+        assert_eq!(options.base_url, "http://127.0.0.1:1970/v1");
+        assert_eq!(options.model, "auto");
+        assert!(options.api_key.is_none());
+    }
+
+    #[test]
+    fn rejects_unknown_fields() {
+        let result: Result<AppConfig, _> = toml::from_str("[provider]\nunknown = 1\n");
+        assert!(result.is_err());
     }
 }
