@@ -18,14 +18,24 @@ These principles are architectural constraints, not suggestions.
 | Port | Adapter |
 | --- | --- |
 | `Tool` | `aix-tools` |
-| `ReadPrimitive` / `WritePrimitive` / `ExecPrimitive` | `aix-primitives` |
-| `NetPrimitive` / `UiPrimitive` / `ExtensionPolicy` | `aix-extensions` |
+| `Command` / `CommandTool` | `aix-tools` (registration), `aix-core` (machinery) |
+| `Primitive` | `aix-primitives` |
+| `SearchEngine` | `aix-primitives` (filesystem), future adapter crates |
+| `Ranker` | `aix-core` default, replaceable at the composition root |
+| `Extension` / `ExtensionPolicy` | `aix-extensions` |
 | `Sandbox` | `aix-sandbox` |
 | `Provider` | `aix-provider` |
 | `SessionStore` | `aix-session` |
 | `PermissionPolicy` | composition root or future policy crate |
 | `EventSink` | CLI, TUI, or tests |
 | `ContextStrategy` | composition root or future context crate |
+
+## Projection invariant
+
+Model-facing commands are projections of the capability interface. Every command binds its
+arguments into exactly one `PrimitiveRequest` and calls `Kernel`; commands contain no I/O and no
+business logic. A command that cannot be expressed that way means the interface is missing an
+action, so extend the interface instead of adding logic to the command.
 
 ## Dependency direction
 

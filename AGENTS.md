@@ -52,7 +52,7 @@ capabilities: read, write, and exec.
 - Core capabilities are closed: `read`, `write`, `execute` over `Path` and `Command`. Higher-level
   capabilities (`net`, `ui`, `credential`, `agent`, `service`) live in `aix-extensions` and must
   not be added to `Kernel` or to the primitive `Capability`/`Resource` enums.
-- `aix-primitives` implements only the primitive traits; `aix-tools` implements model-facing
+- `aix-primitives` implements only the primitive and search-engine traits; `aix-tools` implements model-facing
   `Tool` types on top of `Kernel`; `aix-extensions` implements extension ports and policies.
 - `aix-sandbox` is the only crate allowed to contain narrowly scoped `unsafe` code, for `pre_exec`
   and platform sandbox syscalls. Every other crate keeps `#![forbid(unsafe_code)]`.

@@ -1,12 +1,15 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
 use aix_core::primitive::{
-    Capability, DirEntry, Primitive, PrimitiveError, PrimitiveOutput, PrimitiveRequest, ReadOutput,
-    resolve_within,
+    Capability, DirEntry, Primitive, PrimitiveError, PrimitiveOutput, PrimitiveRequest, ReadAction,
+    ReadOutput, resolve_within,
 };
+
+mod discover;
+mod inspect;
 
 const MAX_READ_LINES: usize = 4000;
 
@@ -23,6 +26,74 @@ impl OsRead {
             canonical_root,
         }
     }
+
+    async fn resolve(&self, path: &Path) -> Result<PathBuf, PrimitiveError> {
+        let requested = path.display().to_string();
+        let path = resolve_within(&self.root, path)
+            .ok_or_else(|| PrimitiveError::Escaped(requested.clone()))?;
+        let path = tokio::fs::canonicalize(&path).await?;
+        if !path.starts_with(&self.canonical_root) {
+            return Err(PrimitiveError::Escaped(requested));
+        }
+        Ok(path)
+    }
+
+    async fn retrieve(
+        &self,
+        requested: &Path,
+        offset: usize,
+        limit: Option<usize>,
+        column: usize,
+    ) -> Result<ReadOutput, PrimitiveError> {
+        let path = self.resolve(requested).await?;
+        let metadata = tokio::fs::metadata(&path).await?;
+
+        if metadata.is_dir() {
+            let mut entries = tokio::fs::read_dir(&path).await?;
+            let mut items = Vec::new();
+            while let Some(entry) = entries.next_entry().await? {
+                let file_type = entry.file_type().await?;
+                items.push(DirEntry {
+                    name: entry.file_name().to_string_lossy().to_string(),
+                    is_dir: file_type.is_dir(),
+                });
+            }
+            items.sort_by(|a, b| a.name.cmp(&b.name));
+            return Ok(ReadOutput::Directory { entries: items });
+        }
+
+        let file = tokio::fs::File::open(&path).await?;
+        let reader = BufReader::new(file);
+        let mut lines = reader.lines();
+        let requested_limit = limit;
+        let limit = requested_limit.unwrap_or(MAX_READ_LINES);
+        let mut selected = Vec::new();
+        let mut index = 0usize;
+        let mut truncated = false;
+
+        while let Some(line) = lines.next_line().await? {
+            if index < offset {
+                index += 1;
+                continue;
+            }
+            if selected.len() >= limit {
+                truncated = requested_limit.is_none();
+                break;
+            }
+            let line = if selected.is_empty() && column > 0 {
+                line.chars().skip(column).collect()
+            } else {
+                line
+            };
+            selected.push(line);
+            index += 1;
+        }
+
+        Ok(ReadOutput::Text {
+            content: selected.join("\n"),
+            truncated,
+        })
+    }
 }
 
 #[async_trait]
@@ -38,61 +109,28 @@ impl Primitive for OsRead {
             ));
         };
 
-        let path = resolve_within(&self.root, &request.path)
-            .ok_or_else(|| PrimitiveError::Escaped(request.path.display().to_string()))?;
-        let path = tokio::fs::canonicalize(&path).await?;
-        if !path.starts_with(&self.canonical_root) {
-            return Err(PrimitiveError::Escaped(request.path.display().to_string()));
-        }
-        let metadata = tokio::fs::metadata(&path).await?;
-
-        if metadata.is_dir() {
-            let mut entries = tokio::fs::read_dir(&path).await?;
-            let mut items = Vec::new();
-            while let Some(entry) = entries.next_entry().await? {
-                let file_type = entry.file_type().await?;
-                items.push(DirEntry {
-                    name: entry.file_name().to_string_lossy().to_string(),
-                    is_dir: file_type.is_dir(),
-                });
+        let output = match request.action {
+            ReadAction::Retrieve {
+                offset,
+                limit,
+                column,
+            } => self.retrieve(&request.path, offset, limit, column).await?,
+            ReadAction::Discover(query) => {
+                let root = self.resolve(&request.path).await?;
+                discover::discover(&root, &self.canonical_root, &query, &request.cancel).await?
             }
-            items.sort_by(|a, b| a.name.cmp(&b.name));
-            return Ok(PrimitiveOutput::Read(ReadOutput::Directory {
-                entries: items,
-            }));
-        }
-
-        let file = tokio::fs::File::open(&path).await?;
-        let reader = BufReader::new(file);
-        let mut lines = reader.lines();
-        let requested_limit = request.limit;
-        let limit = requested_limit.unwrap_or(MAX_READ_LINES);
-        let mut selected = Vec::new();
-        let mut index = 0usize;
-        let mut truncated = false;
-
-        while let Some(line) = lines.next_line().await? {
-            if index < request.offset {
-                index += 1;
-                continue;
+            ReadAction::Inspect => {
+                let path = self.resolve(&request.path).await?;
+                inspect::inspect(&path).await?
             }
-            if selected.len() >= limit {
-                truncated = requested_limit.is_none();
-                break;
+            _ => {
+                return Err(PrimitiveError::Unsupported(
+                    "search is served by a search engine".to_string(),
+                ));
             }
-            let line = if selected.is_empty() && request.column > 0 {
-                line.chars().skip(request.column).collect()
-            } else {
-                line
-            };
-            selected.push(line);
-            index += 1;
-        }
+        };
 
-        Ok(PrimitiveOutput::Read(ReadOutput::Text {
-            content: selected.join("\n"),
-            truncated,
-        }))
+        Ok(PrimitiveOutput::Read(output))
     }
 }
 
@@ -101,20 +139,15 @@ mod tests {
     use super::*;
     use aix_core::primitive::ReadRequest;
 
-    fn request(path: &str) -> ReadRequest {
-        ReadRequest {
-            path: PathBuf::from(path),
-            offset: 0,
-            limit: None,
-            column: 0,
-        }
-    }
-
     async fn read(reader: &OsRead, request: ReadRequest) -> Result<ReadOutput, PrimitiveError> {
         match reader.invoke(PrimitiveRequest::Read(request)).await? {
             PrimitiveOutput::Read(output) => Ok(output),
             _ => panic!("unexpected primitive output"),
         }
+    }
+
+    fn retrieve(path: &str) -> ReadRequest {
+        ReadRequest::retrieve(path)
     }
 
     #[tokio::test]
@@ -124,17 +157,9 @@ mod tests {
             .await
             .unwrap();
         let reader = OsRead::new(dir.path().to_path_buf());
-        let output = read(
-            &reader,
-            ReadRequest {
-                path: PathBuf::from("a.txt"),
-                offset: 1,
-                limit: Some(1),
-                column: 0,
-            },
-        )
-        .await
-        .unwrap();
+        let output = read(&reader, retrieve("a.txt").window(1, Some(1), 0))
+            .await
+            .unwrap();
         match output {
             ReadOutput::Text { content, truncated } => {
                 assert_eq!(content, "l2");
@@ -154,7 +179,7 @@ mod tests {
             .await
             .unwrap();
         let reader = OsRead::new(dir.path().to_path_buf());
-        match read(&reader, request(".")).await.unwrap() {
+        match read(&reader, retrieve(".")).await.unwrap() {
             ReadOutput::Directory { entries } => {
                 assert_eq!(entries[0].name, "a.txt");
                 assert!(entries.iter().all(|entry| !entry.is_dir));
@@ -171,33 +196,17 @@ mod tests {
             .unwrap();
         let reader = OsRead::new(dir.path().to_path_buf());
 
-        let output = read(
-            &reader,
-            ReadRequest {
-                path: PathBuf::from("a.txt"),
-                offset: 0,
-                limit: Some(1),
-                column: 2,
-            },
-        )
-        .await
-        .unwrap();
+        let output = read(&reader, retrieve("a.txt").window(0, Some(1), 2))
+            .await
+            .unwrap();
         match output {
             ReadOutput::Text { content, .. } => assert_eq!(content, "llo"),
             _ => panic!("expected text output"),
         }
 
-        let output = read(
-            &reader,
-            ReadRequest {
-                path: PathBuf::from("a.txt"),
-                offset: 1,
-                limit: Some(1),
-                column: 2,
-            },
-        )
-        .await
-        .unwrap();
+        let output = read(&reader, retrieve("a.txt").window(1, Some(1), 2))
+            .await
+            .unwrap();
         match output {
             ReadOutput::Text { content, .. } => assert_eq!(content, "rld"),
             _ => panic!("expected text output"),
@@ -212,22 +221,14 @@ mod tests {
             .unwrap();
         let reader = OsRead::new(dir.path().to_path_buf());
 
-        match read(&reader, request("empty.txt")).await.unwrap() {
+        match read(&reader, retrieve("empty.txt")).await.unwrap() {
             ReadOutput::Text { content, .. } => assert!(content.is_empty()),
             _ => panic!("expected text output"),
         }
 
-        let output = read(
-            &reader,
-            ReadRequest {
-                path: PathBuf::from("empty.txt"),
-                offset: 10,
-                limit: None,
-                column: 0,
-            },
-        )
-        .await
-        .unwrap();
+        let output = read(&reader, retrieve("empty.txt").window(10, None, 0))
+            .await
+            .unwrap();
         match output {
             ReadOutput::Text { content, .. } => assert!(content.is_empty()),
             _ => panic!("expected text output"),
@@ -241,7 +242,7 @@ mod tests {
             .await
             .unwrap();
         let reader = OsRead::new(dir.path().to_path_buf());
-        match read(&reader, request("crlf.txt")).await.unwrap() {
+        match read(&reader, retrieve("crlf.txt")).await.unwrap() {
             ReadOutput::Text { content, .. } => assert_eq!(content, "a\nb"),
             _ => panic!("expected text output"),
         }
@@ -249,7 +250,7 @@ mod tests {
         tokio::fs::write(dir.path().join("no-newline.txt"), "a\nb")
             .await
             .unwrap();
-        match read(&reader, request("no-newline.txt")).await.unwrap() {
+        match read(&reader, retrieve("no-newline.txt")).await.unwrap() {
             ReadOutput::Text { content, .. } => assert_eq!(content, "a\nb"),
             _ => panic!("expected text output"),
         }
@@ -266,7 +267,7 @@ mod tests {
             .await
             .unwrap();
         let reader = OsRead::new(dir.path().to_path_buf());
-        match read(&reader, request("big.txt")).await.unwrap() {
+        match read(&reader, retrieve("big.txt")).await.unwrap() {
             ReadOutput::Text { content, truncated } => {
                 assert!(truncated);
                 assert_eq!(content.lines().count(), MAX_READ_LINES);
@@ -288,12 +289,7 @@ mod tests {
         let reader = OsRead::new(dir.path().to_path_buf());
         match read(
             &reader,
-            ReadRequest {
-                path: PathBuf::from("big.txt"),
-                offset: 0,
-                limit: Some(MAX_READ_LINES + 5),
-                column: 0,
-            },
+            retrieve("big.txt").window(0, Some(MAX_READ_LINES + 5), 0),
         )
         .await
         .unwrap()
@@ -322,7 +318,7 @@ mod tests {
         .unwrap();
 
         let reader = OsRead::new(dir.path().to_path_buf());
-        let result = read(&reader, request("link.txt")).await;
+        let result = read(&reader, retrieve("link.txt")).await;
         assert!(matches!(result, Err(PrimitiveError::Escaped(_))));
     }
 
@@ -345,7 +341,7 @@ mod tests {
         }
 
         let reader = OsRead::new(dir.path().to_path_buf());
-        let result = read(&reader, request("link.txt")).await;
+        let result = read(&reader, retrieve("link.txt")).await;
         assert!(matches!(result, Err(PrimitiveError::Escaped(_))));
     }
 }

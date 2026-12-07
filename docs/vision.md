@@ -3,14 +3,15 @@
 ## Goal
 
 Build a small, readable, extensible AI agent in Rust whose entire capability set derives from
-three primitives:
+three world-interaction primitives:
 
-- **read** — observe a file or directory
-- **write** — create or modify a file
-- **exec** — run a process
+- **read** — acquire information: discover, search, retrieve, inspect
+- **write** — change state: create, modify, replace, patch
+- **execute** — drive behavior: run commands and processes
 
-Everything else (edit, list, glob, grep, tasks) is a composition of these primitives. This keeps
-the kernel auditable and makes the agent's power easy to reason about.
+Everything else (listing, globbing, grepping, editing, patching, tasks) is a projection or
+composition of these primitives. This keeps the kernel auditable and makes the agent's power easy
+to reason about.
 
 ## Non-goals
 
@@ -20,15 +21,18 @@ the kernel auditable and makes the agent's power easy to reason about.
 
 ## Philosophy
 
-1. **Atoms over features.** New behavior should compose existing primitives before introducing a
-   new primitive. The set of primitives is intentionally closed.
-2. **Ports over coupling.** The agent core depends on traits, not on concrete I/O. Adapters are
+1. **Atoms over features.** New behavior should extend an existing interface with an action or
+   compose existing actions before introducing a new primitive. The set of primitives is
+   intentionally closed.
+2. **Commands are projections.** Every model-facing command reduces to one kernel operation; a
+   command that cannot do so reveals a missing interface action.
+3. **Ports over coupling.** The agent core depends on traits, not on concrete I/O. Adapters are
    replaceable.
-3. **Explicit over implicit.** Extension happens through explicit registration at the composition
+4. **Explicit over implicit.** Extension happens through explicit registration at the composition
    root, not through global auto-discovery.
-4. **One definition.** Shared types and traits are defined once and reused; adapters convert,
+5. **One definition.** Shared types and traits are defined once and reused; adapters convert,
    never duplicate.
-5. **Small surface, strong contracts.** Keep public traits object-safe and stable, then extend by
+6. **Small surface, strong contracts.** Keep public traits object-safe and stable, then extend by
    adding trait implementations instead of modifying the core.
 
 ## Inspirations

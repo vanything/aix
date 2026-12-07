@@ -8,6 +8,12 @@ aix-core.workspace = true
 aix-sandbox.workspace = true
 async-trait.workspace = true
 tokio.workspace = true
+globset.workspace = true
+ignore.workspace = true
+regex.workspace = true
+grep-matcher.workspace = true
+grep-regex.workspace = true
+grep-searcher.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 nix.workspace = true

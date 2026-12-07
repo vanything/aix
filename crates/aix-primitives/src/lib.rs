@@ -4,5 +4,5 @@
 pub mod fs;
 pub mod process;
 
-pub use fs::{OsRead, OsWrite};
+pub use fs::{FsSearch, OsRead, OsWrite};
 pub use process::OsExec;

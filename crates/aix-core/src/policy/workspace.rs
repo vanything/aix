@@ -79,14 +79,51 @@ impl PermissionPolicy for WorkspacePolicy {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::primitive::{Capability, Resource};
+    use crate::primitive::{Action, Capability, Resource};
 
     fn request(capability: Capability, resource: Resource) -> PermissionRequest {
+        let action = match capability {
+            Capability::Read => Action::Retrieve,
+            Capability::Write => Action::Write,
+            Capability::Execute => Action::Run,
+        };
         PermissionRequest {
             capability,
+            action,
             resource,
             session: None,
         }
+    }
+
+    #[test]
+    fn treats_every_action_of_a_capability_alike() {
+        let root = std::env::temp_dir().join("aix-workspace-policy");
+        let policy = WorkspacePolicy::new(root.clone(), false);
+        for action in [
+            Action::Retrieve,
+            Action::Discover,
+            Action::Search,
+            Action::Inspect,
+        ] {
+            assert!(matches!(
+                policy.check(&PermissionRequest {
+                    capability: Capability::Read,
+                    action,
+                    resource: Resource::Path(root.join("file.txt")),
+                    session: None,
+                }),
+                PermissionDecision::Allow
+            ));
+        }
+        assert!(matches!(
+            policy.check(&PermissionRequest {
+                capability: Capability::Write,
+                action: Action::Patch,
+                resource: Resource::Path(root.join("file.txt")),
+                session: None,
+            }),
+            PermissionDecision::Allow
+        ));
     }
 
     #[test]

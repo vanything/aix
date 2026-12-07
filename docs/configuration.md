@@ -103,6 +103,17 @@ control characters (`;`, `|`, `&`, backticks, `$`, `>`, `<`, newlines) are rejec
 program cannot be chained with another command. This is a policy guard, not an OS sandbox. See
 [security.md](security.md).
 
+## Tools
+
+```toml
+[tools]
+profile = "standard"   # minimal | standard
+```
+
+`minimal` exposes only `read`, `write`, and `exec`. `standard` also exposes `glob`, `grep`, `stat`,
+`edit`, and `patch`. Profiles filter commands by their interface action (`retrieve`, `write`, and
+`run` are the minimal actions). See [tools.md](tools.md).
+
 ## Extensions
 
 ```toml

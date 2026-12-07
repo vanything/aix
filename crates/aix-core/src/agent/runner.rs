@@ -136,7 +136,18 @@ impl AgentLoop {
                             Err(error) => ToolOutput::error(error.to_string()),
                         }
                     }
-                    None => ToolOutput::error(format!("tool not found: {}", call.name)),
+                    None => {
+                        let available = self
+                            .tools
+                            .iter()
+                            .map(|(name, _)| name.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        ToolOutput::error(format!(
+                            "tool not found: {}; available tools: {}",
+                            call.name, available
+                        ))
+                    }
                 };
 
                 self.events.emit(AgentEvent::ToolCallFinished {

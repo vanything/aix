@@ -77,7 +77,7 @@ mod tests {
     use super::*;
 
     use aix_core::audit::AuditDecision;
-    use aix_core::primitive::{Capability, Resource};
+    use aix_core::primitive::{Action, Capability, Resource};
 
     #[test]
     fn writes_events_on_a_background_thread() {
@@ -86,6 +86,7 @@ mod tests {
         let sink = JsonlAuditSink::new(path.clone()).unwrap();
         sink.record(AuditEvent {
             capability: Capability::Read,
+            action: Action::Retrieve,
             resource: Resource::Path(PathBuf::from("x")),
             decision: AuditDecision::Allow,
             session: None,
@@ -94,6 +95,7 @@ mod tests {
 
         let text = std::fs::read_to_string(path).unwrap();
         assert!(text.contains("\"capability\":\"read\""));
+        assert!(text.contains("\"action\":\"retrieve\""));
         assert!(text.contains("\"decision\":\"allow\""));
     }
 }

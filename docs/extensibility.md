@@ -8,7 +8,10 @@ changes are required.
 | Trait | Location | Purpose |
 | --- | --- | --- |
 | `Tool` | `aix_core::tool` | Model-callable capability |
+| `Command` / `CommandTool` | `aix_core::tool` | Projection of a command onto one operation |
 | `Primitive` | `aix_core::primitive` | Unified read/write/execute backend |
+| `SearchEngine` | `aix_core::primitive` | Backend for one family of search kinds |
+| `Ranker` | `aix_core::primitive` | Ordering and truncation of search results |
 | `Extension` | `aix_extensions` | Unified extension capability |
 | `ExtensionPolicy` | `aix_extensions` | Extension authorization |
 | `Provider` | `aix_core::provider` | LLM backend |
@@ -17,7 +20,7 @@ changes are required.
 | `EventSink` | `aix_core::event` | Consume agent events (UI, logging, tests) |
 | `ContextStrategy` | `aix_core::context` | Build/compact the message context |
 
-## Adding a tool
+## Adding a command
 
 1. Define an arguments struct:
 
@@ -26,13 +29,20 @@ changes are required.
    struct Args { path: String }
    ```
 
-2. Implement `Tool`, deriving the schema with `schema_of::<Args>()`.
-3. Call `Kernel` for any read, write, or execute work.
-4. Use `aix-extensions` for network or UI capabilities; do not add them to `Kernel`.
-5. Register it in the tool builder at the composition root.
+2. Write a `bind` function that converts the arguments into exactly one `PrimitiveRequest`.
+3. Register a `Command` through `CommandTool`; the schema is derived from the argument struct.
+4. The command must not access the operating system. If it needs new behavior, add an interface
+   action and implement it in an adapter instead.
 
-Tools should compose `read`, `write`, and `exec` wherever possible instead of adding new I/O
-primitives.
+## Adding a search engine
+
+1. Implement `SearchEngine` for the kinds it supports (`supports`).
+2. Confine every accessed path to the workspace and observe the cancellation token.
+3. Register it at the composition root with `ReadRouter::with_engine`.
+4. Keep ranking in a `Ranker`; engines only locate matches. The default `RelevanceRanker` is
+   deterministic and replaceable.
+
+Symbol, semantic, and knowledge-graph engines follow this path; they are not new primitives.
 
 ## Adding an extension capability
 

@@ -8,11 +8,11 @@ use aix_core::cancel::CancelToken;
 use aix_core::context::ContextBuilder;
 use aix_core::event::{AgentEvent, EventSink};
 use aix_core::policy::WorkspacePolicy;
-use aix_core::primitive::Kernel;
+use aix_core::primitive::{Kernel, ReadRouter};
 use aix_core::provider::Provider;
 use aix_core::session::SessionStore;
 use aix_core::tool::ToolRegistry;
-use aix_primitives::{OsExec, OsRead, OsWrite};
+use aix_primitives::{FsSearch, OsExec, OsRead, OsWrite};
 use aix_provider::{ProviderOptions, build_provider};
 use aix_sandbox::select_sandbox;
 use aix_session::JsonlSessionStore;
@@ -53,9 +53,11 @@ impl CliApp {
         };
 
         let sandbox = select_sandbox(config.sandbox.profile(), root.clone());
+        let reader = ReadRouter::new(Arc::new(OsRead::new(root.clone())))
+            .with_engine(Arc::new(FsSearch::new(root.clone())));
         let kernel = Arc::new(
             Kernel::new(
-                Arc::new(OsRead::new(root.clone())),
+                Arc::new(reader),
                 Arc::new(OsWrite::new(root.clone())),
                 Arc::new(OsExec::with_sandbox(root.clone(), sandbox)),
                 policy,

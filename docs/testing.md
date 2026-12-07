@@ -11,12 +11,12 @@
 
 | Area | Tests |
 | --- | --- |
-| `aix-core` | Message helpers, context trimming (messages/chars/tokens), tool registry, kernel authorization, policies (paths, commands, hosts), agent loop cancellation, mock agent loop |
-| `aix-primitives` | Filesystem read (line/column ranges, CRLF, EOF), atomic write and arbitrary bytes, process execution and timeouts |
+| `aix-core` | Message helpers, context trimming (messages/chars/tokens), tool registry, command projection, kernel authorization, search routing and ranking, policies (paths, commands, hosts), agent loop cancellation, mock agent loop |
+| `aix-primitives` | Filesystem read (line/column ranges, CRLF, EOF), discover/search (literal with metacharacters, regex, smart case, whole-word, whole-line, invert, only-matching, multiline, encodings, type include/exclude, scope, context, columns, binary skip, caps, depth, size limit, ignore toggles, symlink confinement, files/count modes, cancellation), inspect, atomic write and arbitrary bytes, replace/patch atomicity with CRLF/BOM preservation, delete and move confinement, process execution, timeouts, and stdin |
 | `aix-extensions` | HTTP retries and body limits, host policy, UI stub, extension registry |
 | `aix-sandbox` | Sandbox profile defaults, environment scrubbing, fallback behavior, Windows per-command Job assignment, Linux/macOS read confinement tests |
 | `aix-provider` | SSE chunk parsing, fragmented tool-call accumulation, request wire format, retry and streaming |
-| `aix-tools` | Path guard, read/write/edit/apply_patch/exec, ignore-aware nested glob/grep, external command execution, registry workflow |
+| `aix-tools` | Path guard, command projections (read/glob/grep/stat/write/edit/patch/delete/move/exec), ignore-aware nested discovery and search, ripgrep-style search modes, ranking and truncation, delete/move summaries, external command execution with stdin, profile filtering |
 | `aix-session` | JSONL append/load/list, titles, deletion, persistence across instances, missing-session errors |
 | `aix-config` | Layered merge and unknown-field rejection |
 | `aix-logging` | Log format defaults |

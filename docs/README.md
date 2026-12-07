@@ -6,11 +6,11 @@ All project documentation lives in this directory.
 | --- | --- |
 | [vision.md](vision.md) | Goals, non-goals, and the three-primitive philosophy |
 | [principles.md](principles.md) | Engineering and architecture principles |
-| [capability-system.md](capability-system.md) | Capability kernel: read/write/execute/net/ui |
+| [capability-system.md](capability-system.md) | Capability kernel: interfaces, actions, search engines |
 | [architecture.md](architecture.md) | Layered architecture, crates, and dependency rules |
 | [extensibility.md](extensibility.md) | Extension points and how to add new capabilities |
-| [primitives.md](primitives.md) | Precise semantics of read, write, and exec |
-| [tools.md](tools.md) | Tool trait, schemas, and tool profiles |
+| [primitives.md](primitives.md) | Precise semantics of read, write, and execute actions |
+| [tools.md](tools.md) | Command projections, schemas, and profiles |
 | [agent-loop.md](agent-loop.md) | The agent loop, streaming, and cancellation |
 | [providers.md](providers.md) | Provider abstraction and OpenAI-compatible support |
 | [provider-configuration.md](provider-configuration.md) | Minimal provider config and casing rules |

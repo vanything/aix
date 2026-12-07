@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tokio::io::{AsyncRead, AsyncReadExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 
 use aix_core::primitive::{
     Capability, ExecOutput, Primitive, PrimitiveError, PrimitiveOutput, PrimitiveRequest,
@@ -48,12 +48,13 @@ impl Primitive for OsExec {
     }
 
     async fn invoke(&self, request: PrimitiveRequest) -> Result<PrimitiveOutput, PrimitiveError> {
-        let PrimitiveRequest::Execute(request) = request else {
+        let PrimitiveRequest::Execute(mut request) = request else {
             return Err(PrimitiveError::Unsupported(
                 "execute primitive received a non-execute request".to_string(),
             ));
         };
         let cancel = request.cancel.clone();
+        let stdin_data = request.stdin.take();
         if cancel.is_cancelled() {
             return Err(PrimitiveError::Cancelled);
         }
@@ -90,12 +91,23 @@ impl Primitive for OsExec {
 
         let mut command = tokio::process::Command::from(command);
         command
-            .stdin(Stdio::null())
+            .stdin(if stdin_data.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
 
         let mut child = command.spawn()?;
+
+        if let (Some(mut pipe), Some(data)) = (child.stdin.take(), stdin_data) {
+            tokio::spawn(async move {
+                let _ = pipe.write_all(&data).await;
+                let _ = pipe.shutdown().await;
+            });
+        }
 
         #[cfg(unix)]
         let process_group = child.id();
@@ -280,10 +292,32 @@ mod tests {
                 cwd: None,
                 timeout_secs: 30,
                 cancel,
+                ..ExecRequest::default()
             },
         )
         .await;
 
         assert!(matches!(result, Err(PrimitiveError::Cancelled)));
+    }
+
+    #[tokio::test]
+    async fn feeds_standard_input() {
+        let dir = tempfile::tempdir().unwrap();
+        let runner = OsExec::new(dir.path().to_path_buf());
+        let command = if cfg!(windows) { "findstr ." } else { "cat" };
+        let output = exec(
+            &runner,
+            ExecRequest {
+                command: command.to_string(),
+                cwd: None,
+                timeout_secs: 30,
+                stdin: Some(b"hello from stdin\n".to_vec()),
+                ..ExecRequest::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(output.exit_code, Some(0));
+        assert!(output.stdout.contains("hello from stdin"));
     }
 }

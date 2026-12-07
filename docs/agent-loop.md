@@ -12,8 +12,8 @@ The agent loop turns a conversation plus a tool set into completed work.
 4. Append the assistant message.
 5. If there are no tool calls, return the assistant message.
 6. Otherwise, for each tool call:
-   - ask the `PermissionPolicy` for a decision;
-   - invoke the `Tool` when allowed;
+   - create a tool context and invoke the `Tool`;
+   - the command's kernel call authorizes the capability, action, and resource;
    - append a `ToolResult` message.
 7. Repeat until a final answer or the step limit.
 
@@ -51,6 +51,7 @@ The agent loop turns a conversation plus a tool set into completed work.
 
 - Provider failures surface as `AgentError::Provider`.
 - Tool failures become error `ToolResult`s so the model can recover.
+- An unknown tool name returns an error result that lists the available commands.
 - Cancellation returns `AgentError::Cancelled`.
 - Exceeding the step limit returns `AgentError::MaxStepsExceeded`.
 

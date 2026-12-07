@@ -1,10 +1,11 @@
 use serde::Serialize;
 
-use crate::primitive::{Capability, Resource};
+use crate::primitive::{Action, Capability, Resource};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AuditEvent {
     pub capability: Capability,
+    pub action: Action,
     pub resource: Resource,
     pub decision: AuditDecision,
     pub session: Option<String>,

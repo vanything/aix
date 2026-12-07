@@ -11,6 +11,8 @@ data loss, data exfiltration, and command execution outside the intended workspa
 - The root and target are canonicalized before use.
 - `..` traversal and symlink escapes are rejected.
 - Writes refuse to follow a symlink target.
+- Search and discover authorize the request root once, then canonicalize every accessed file and
+  refuse anything outside the workspace; `.git` and symlinks are never traversed.
 - Full TOCTOU resistance still requires platform-specific safe-open primitives.
 
 ## Command execution
@@ -29,7 +31,7 @@ data loss, data exfiltration, and command execution outside the intended workspa
 
 - Every capability decision is recorded through `AuditSink`.
 - The CLI appends JSONL events to `.aix/audit.jsonl`.
-- Audit includes capability, resource, decision, and session.
+- Audit includes capability, action, resource, decision, and session.
 
 ## Permissions
 
@@ -51,6 +53,12 @@ Policies are synchronous so they can block on a prompt without holding async sta
 ## Filesystem writes
 
 - Writes are limited to the workspace by default.
+- Overwrites go through a temporary file and rename; permissions are preserved.
+- `replace` and `patch` read the file first (bounded and UTF-8 only), apply exact replacements, and
+  write once; nothing is written when a replacement does not match.
+- `delete` removes files and symlinks (never their targets); directories require `recursive`, and
+  the workspace root cannot be deleted.
+- `move` confines both source and destination to the workspace and authorizes the destination.
 - Writes report byte counts and never echo full file contents into logs.
 - Failed writes return error results without partial silent corruption.
 

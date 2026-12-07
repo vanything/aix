@@ -9,6 +9,7 @@
 ## Phase 1 — Primitive kernel
 
 - `read`, `write`, `exec` atoms with tests.
+- Interface actions: `retrieve`, `discover`, `search`, `inspect`, `replace`, `patch`.
 - `Tool` trait, `ToolRegistry`, schema generation.
 - Path guard and workspace confinement.
 
@@ -36,14 +37,19 @@
 - `aix run "<prompt>"` headless mode.
 - Slash commands: `/help`, `/clear`, `/model`, `/session`.
 
-## Phase 6 — Composites and context
+## Phase 6 — Commands, search, and context
 
-- `edit`, `apply_patch`, `list`, `glob`, `grep` tools.
+- `read`, `glob`, `grep`, `stat`, `write`, `edit`, `patch`, `exec` commands as projections of
+  interface actions.
+- Filesystem discover/search engines on `ignore` + ripgrep, with scope filters, context lines,
+  per-file caps, and relevance ranking.
 - Context compaction and summarization.
 - Token accounting.
 
 ## Phase 7 — Beyond the core
 
+- Symbol search engine (tree-sitter or LSP).
+- Knowledge-graph relation search and semantic search engines.
 - TUI surface.
 - Sub-agents and task decomposition.
 - MCP or other external tool bridges.
