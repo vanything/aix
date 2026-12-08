@@ -56,8 +56,8 @@ network = "deny"               # deny | proxy
 [context]
 max-tokens = 32000
 
-[session]
-dir = ".aix/sessions"          # default: .aix/sessions in the working directory
+[storage]
+path = "C:/Users/me/.aix/aix.db"   # default: ~/.aix/aix.db
 
 [logging]
 level = "info"
@@ -163,6 +163,13 @@ max-tokens = 32000
 
 The context strategy keeps the newest messages within the estimated token budget. Token usage is
 estimated as `chars / 4`; there are no separate message-count or character-budget options.
+
+## Data directory
+
+`~/.aix/` is the global data directory. It holds `config.toml` and `aix.db`, the SQLite database
+with sessions and the audit log (see [sessions.md](sessions.md)). Override the database location
+with `[storage] path`; aix creates the file and its parent directory on demand. The directory is
+resolved through `directories`, so `~` is not expanded inside `path`.
 
 ## Validation
 

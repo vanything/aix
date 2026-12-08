@@ -11,16 +11,17 @@
 
 | Area | Tests |
 | --- | --- |
-| `aix-core` | Message helpers, context trimming (messages/chars/tokens), tool registry, command projection, kernel authorization, search routing and ranking, policies (paths, commands, hosts), agent loop cancellation, mock agent loop |
+| `aix-core` | Message helpers, context trimming (messages/chars/tokens), tool registry, command projection, kernel authorization, search routing and ranking, policies (paths, commands, hosts), session project keys, agent loop cancellation, mock agent loop |
 | `aix-primitives` | Filesystem read (line/column ranges, CRLF, EOF), discover/search (literal with metacharacters, regex, smart case, whole-word, whole-line, invert, only-matching, multiline, encodings, type include/exclude, scope, context, columns, binary skip, caps, depth, size limit, ignore toggles, symlink confinement, files/count modes, cancellation), inspect, atomic write and arbitrary bytes, replace/patch atomicity with CRLF/BOM preservation, delete and move confinement, process execution, timeouts, and stdin |
 | `aix-extensions` | HTTP retries and body limits, host policy, UI stub, extension registry |
 | `aix-sandbox` | Sandbox profile defaults, environment scrubbing, fallback behavior, Windows per-command Job assignment, Linux/macOS read confinement tests |
 | `aix-provider` | SSE chunk parsing, fragmented tool-call accumulation, request wire format, retry and streaming |
 | `aix-tools` | Path guard, command projections (read/glob/grep/stat/write/edit/patch/delete/move/exec), ignore-aware nested discovery and search, ripgrep-style search modes, ranking and truncation, delete/move summaries, external command execution with stdin, profile filtering |
-| `aix-session` | JSONL append/load/list, titles, deletion, persistence across instances, missing-session errors |
-| `aix-config` | Layered merge and unknown-field rejection |
+| `aix-sqlite` | Database open with pragmas and schema migrations, reopen idempotence, execution on the blocking pool |
+| `aix-session` | SQLite create/append/load round trips, explicit message ordering, project scoping and `--all`, activity ordering, derived and renamed titles, cascading deletion, duplicate ids, persistence across instances, missing-session errors |
+| `aix-config` | Layered merge, storage options, unknown-field rejection |
 | `aix-logging` | Log format defaults |
-| `aix-cli` | Argument parsing, slash commands, session persistence and resume, background audit writing |
+| `aix-cli` | Argument parsing, slash commands, lazy session creation, resume by id or unique prefix, `--continue` selection, project roots, UTC rendering, session rows and transcripts, SQLite audit sink and filters |
 
 The agent loop is tested with a scripted `Provider` and in-memory tools, so the tests are
 deterministic and require no network access.
@@ -40,7 +41,8 @@ cargo check --target x86_64-unknown-linux-gnu -p aix-logging --all-targets
 ```
 
 Repeat with `x86_64-apple-darwin`. A full workspace cross-check also needs a target C toolchain and
-SDK because `reqwest`/`ring` are used by the provider.
+SDK: `reqwest`/`ring` are used by the provider, and the bundled SQLite of `libsqlite3-sys` (pulled
+in by `aix-sqlite` and therefore `aix-session`) compiles C code as well.
 
 Platform-specific tests:
 

@@ -1,6 +1,6 @@
 use clap::Parser;
 
-use aix_cli::cli::args::{Cli, Command, SessionsCommand};
+use aix_cli::cli::args::{AuditCommand, Cli, Command, SessionsCommand};
 use aix_cli::repl::slash::{ProviderAction, SlashResult, handle};
 
 #[test]
@@ -16,6 +16,7 @@ fn parses_run_subcommand() {
 fn parses_resume_flag() {
     let cli = Cli::try_parse_from(["aix", "run", "hello", "--resume", "abc"]).unwrap();
     assert_eq!(cli.resume.as_deref(), Some("abc"));
+    assert!(!cli.continue_latest);
     match cli.command {
         Some(Command::Run { prompt }) => assert_eq!(prompt, "hello"),
         _ => panic!("unexpected command"),
@@ -23,12 +24,46 @@ fn parses_resume_flag() {
 }
 
 #[test]
+fn parses_continue_flag() {
+    for args in [
+        vec!["aix", "--continue"],
+        vec!["aix", "-c"],
+        vec!["aix", "run", "hello", "-c"],
+    ] {
+        let cli = Cli::try_parse_from(args).unwrap();
+        assert!(cli.continue_latest);
+        assert_eq!(cli.resume, None);
+    }
+}
+
+#[test]
+fn resume_and_continue_conflict() {
+    assert!(Cli::try_parse_from(["aix", "--resume", "abc", "--continue"]).is_err());
+}
+
+#[test]
 fn parses_sessions_subcommands() {
     let cli = Cli::try_parse_from(["aix", "sessions", "list"]).unwrap();
     match cli.command {
         Some(Command::Sessions {
-            command: SessionsCommand::List,
+            command: SessionsCommand::List { all: false },
         }) => {}
+        _ => panic!("unexpected command"),
+    }
+
+    let cli = Cli::try_parse_from(["aix", "sessions", "list", "--all"]).unwrap();
+    match cli.command {
+        Some(Command::Sessions {
+            command: SessionsCommand::List { all: true },
+        }) => {}
+        _ => panic!("unexpected command"),
+    }
+
+    let cli = Cli::try_parse_from(["aix", "sessions", "show", "abc"]).unwrap();
+    match cli.command {
+        Some(Command::Sessions {
+            command: SessionsCommand::Show { id },
+        }) => assert_eq!(id, "abc"),
         _ => panic!("unexpected command"),
     }
 
@@ -48,6 +83,45 @@ fn parses_sessions_subcommands() {
             assert_eq!(id, "abc");
             assert_eq!(title, "Title");
         }
+        _ => panic!("unexpected command"),
+    }
+}
+
+#[test]
+fn parses_audit_subcommand() {
+    let cli = Cli::try_parse_from(["aix", "audit", "list"]).unwrap();
+    match cli.command {
+        Some(Command::Audit {
+            command:
+                AuditCommand::List {
+                    session: None,
+                    all: false,
+                    limit: 100,
+                },
+        }) => {}
+        _ => panic!("unexpected command"),
+    }
+
+    let cli = Cli::try_parse_from([
+        "aix",
+        "audit",
+        "list",
+        "--session",
+        "abc",
+        "--all",
+        "--limit",
+        "5",
+    ])
+    .unwrap();
+    match cli.command {
+        Some(Command::Audit {
+            command:
+                AuditCommand::List {
+                    session,
+                    all: true,
+                    limit: 5,
+                },
+        }) => assert_eq!(session.as_deref(), Some("abc")),
         _ => panic!("unexpected command"),
     }
 }

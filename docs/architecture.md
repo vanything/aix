@@ -33,7 +33,8 @@
 | `aix-sandbox` | Standard `Sandbox` interface; Linux Landlock + seccomp, macOS Seatbelt, Windows Job Object |
 | `aix-tools` | Model-facing commands projected onto the capability kernel |
 | `aix-provider` | OpenAI-compatible provider, SSE parsing, provider registry |
-| `aix-session` | JSONL `SessionStore` implementation |
+| `aix-session` | SQLite `SessionStore` implementation with project scoping |
+| `aix-sqlite` | SQLite connection, pragmas, and schema migrations for the global `~/.aix/aix.db` |
 | `aix-config` | Aggregated `AppConfig` and layered loader |
 | `aix-logging` | `tracing` subscriber initialization |
 | `aix-cli` | Executable package, composition root, REPL and rendering |
@@ -51,6 +52,8 @@
    capability, action, and resource, records the decision, then dispatches to the adapter.
 7. Tool results are appended as messages and the loop repeats until the model stops requesting
    tools or the step limit is reached.
+8. The composition root persists each turn to `~/.aix/aix.db` through `SessionStore` and records
+   capability decisions in the same database through `AuditSink`.
 
 ## Single definition
 

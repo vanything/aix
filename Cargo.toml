@@ -16,6 +16,7 @@ aix-provider = { path = "crates/aix-provider" }
 aix-config = { path = "crates/aix-config" }
 aix-session = { path = "crates/aix-session" }
 aix-logging = { path = "crates/aix-logging" }
+aix-sqlite = { path = "crates/aix-sqlite" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -38,6 +39,7 @@ grep-regex = "0.1"
 grep-searcher = "0.1"
 toml = "0.8"
 directories = "5"
+rusqlite = { version = "0.43", features = ["bundled"] }
 tempfile = "3"
 url = "2"
 clap = { version = "4", features = ["derive"] }

@@ -166,7 +166,7 @@ fn kind_name(kind: PathKind) -> &'static str {
     }
 }
 
-fn format_time(time: SystemTime) -> String {
+pub fn format_time(time: SystemTime) -> String {
     let seconds = time
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_secs())

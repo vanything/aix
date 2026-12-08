@@ -16,10 +16,12 @@ aix-provider.workspace = true
 aix-config.workspace = true
 aix-session.workspace = true
 aix-logging.workspace = true
+aix-sqlite.workspace = true
 clap.workspace = true
 tokio.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
+rusqlite.workspace = true
 tracing.workspace = true
 ignore.workspace = true
 

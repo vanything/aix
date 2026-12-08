@@ -6,7 +6,7 @@ use aix_extensions::ExtensionsOptions;
 use aix_logging::LoggingOptions;
 use aix_provider::ProviderOptions;
 use aix_sandbox::SandboxOptions;
-use aix_session::SessionOptions;
+use aix_sqlite::StorageOptions;
 use aix_tools::ToolsOptions;
 
 use crate::error::ConfigError;
@@ -42,7 +42,7 @@ pub struct AppConfig {
     pub extensions: ExtensionsOptions,
     pub sandbox: SandboxOptions,
     pub context: ContextOptions,
-    pub session: SessionOptions,
+    pub storage: StorageOptions,
     pub logging: LoggingOptions,
 }
 

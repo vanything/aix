@@ -59,7 +59,7 @@ Symbol, semantic, and knowledge-graph engines follow this path; they are not new
 ## Adding a session store
 
 Implement `SessionStore` and register it where sessions are constructed. The default
-implementation is `JsonlSessionStore`.
+implementation is `SqliteSessionStore`, which builds on the shared `aix-sqlite::Database`.
 
 ## Adding a policy
 

@@ -6,18 +6,19 @@ use aix_provider::ProviderOptions;
 
 use crate::app::{CliApp, build_agent};
 use crate::repl::slash::{ProviderAction, ProviderUpdate, SlashResult};
-use crate::session::{append_messages, load_state, new_id};
+use crate::session::{self, Selection};
 
-pub fn run(mut app: CliApp, resume: Option<String>) -> anyhow::Result<()> {
+pub fn run(mut app: CliApp, selection: Selection) -> anyhow::Result<()> {
     let mut agent = build_agent(&app);
     let runtime = tokio::runtime::Runtime::new()?;
-    let mut session_id = resume.clone().unwrap_or_else(new_id);
-    let mut state = runtime.block_on(load_state(app.session.as_ref(), resume.as_deref()))?;
-
-    match &resume {
-        Some(id) => eprintln!("resuming session: {id}"),
-        None => eprintln!("session: {session_id}"),
-    }
+    let opened = runtime.block_on(session::open(app.session.as_ref(), selection, &app.project))?;
+    let mut recorder = session::start_recording(
+        app.session.clone(),
+        &opened,
+        app.root.clone(),
+        app.project.clone(),
+    );
+    let mut state = opened.state;
 
     while let Some(line) = super::input::read_line("aix> ")? {
         if line.is_empty() {
@@ -27,8 +28,8 @@ pub fn run(mut app: CliApp, resume: Option<String>) -> anyhow::Result<()> {
             SlashResult::Exit => break,
             SlashResult::Clear => {
                 state.messages.clear();
-                session_id = new_id();
-                println!("conversation cleared; new session: {session_id}");
+                recorder.restart(app.root.clone(), app.project.clone());
+                println!("conversation cleared; new session: {}", recorder.id);
                 continue;
             }
             SlashResult::Message(message) => {
@@ -59,11 +60,7 @@ pub fn run(mut app: CliApp, resume: Option<String>) -> anyhow::Result<()> {
         let result = runtime.block_on(agent.run(&mut state));
         cancel_handle.abort();
 
-        if let Err(error) = runtime.block_on(append_messages(
-            app.session.as_ref(),
-            &session_id,
-            &state.messages[start..],
-        )) {
+        if let Err(error) = runtime.block_on(recorder.record(&state.messages[start..])) {
             eprintln!("failed to persist session: {error}");
         }
 

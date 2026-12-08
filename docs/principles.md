@@ -4,8 +4,8 @@ These principles are architectural constraints, not suggestions.
 
 ## Single definition (SSOT)
 
-- Domain types (`Message`, `Content`, `ToolCall`, `ToolResult`, `SessionEvent`, `AgentEvent`) and
-  all port traits are defined exactly once, in `aix-core`.
+- Domain types (`Message`, `Content`, `ToolCall`, `ToolResult`, `AgentEvent`) and all port traits
+  are defined exactly once, in `aix-core`.
 - Adapters define private wire types and convert them into core types. They must not redefine
   shared types.
 - Tool argument structs derive both `serde::Deserialize` and `schemars::JsonSchema`, so the JSON
@@ -25,7 +25,7 @@ These principles are architectural constraints, not suggestions.
 | `Extension` / `ExtensionPolicy` | `aix-extensions` |
 | `Sandbox` | `aix-sandbox` |
 | `Provider` | `aix-provider` |
-| `SessionStore` | `aix-session` |
+| `SessionStore` | `aix-session` (SQLite through `aix-sqlite`) |
 | `PermissionPolicy` | composition root or future policy crate |
 | `EventSink` | CLI, TUI, or tests |
 | `ContextStrategy` | composition root or future context crate |
@@ -42,11 +42,11 @@ action, so extend the interface instead of adding logic to the command.
 ```
 aix-core
   ↑        ↑           ↑          ↑
-primitives extensions sandbox  provider/session/logging
+primitives extensions sandbox  provider/session/sqlite/logging
   ↑        ↑           ↑          ↑
   └────────┴───────────┴──────────┴── aix-config
-                        ↑
-                     aix-cli (composition root)
+                         ↑
+                      aix-cli (composition root)
 ```
 
 - `aix-core` never depends on another `aix-*` crate.

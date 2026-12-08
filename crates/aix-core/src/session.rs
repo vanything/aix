@@ -1,5 +1,5 @@
 pub mod port;
-pub mod record;
+pub mod project;
 
-pub use port::{Session, SessionId, SessionMeta, SessionStore};
-pub use record::SessionEvent;
+pub use port::{NewSession, Session, SessionId, SessionMeta, SessionScope, SessionStore};
+pub use project::project_key;

@@ -37,6 +37,8 @@ pub enum SessionError {
     Serde(String),
     #[error("session not found: {0}")]
     NotFound(String),
+    #[error("session store error: {0}")]
+    Storage(String),
 }
 
 #[derive(Debug, Error)]

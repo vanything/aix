@@ -30,8 +30,10 @@ data loss, data exfiltration, and command execution outside the intended workspa
 ## Audit
 
 - Every capability decision is recorded through `AuditSink`.
-- The CLI appends JSONL events to `.aix/audit.jsonl`.
-- Audit includes capability, action, resource, decision, and session.
+- The CLI writes events to the `audit` table of `~/.aix/aix.db` from a background thread; when the
+  queue is full, events are dropped and counted rather than blocking the agent.
+- Audit includes capability, action, resource, decision, project, and session.
+- `aix audit list` inspects recorded decisions.
 
 ## Permissions
 
@@ -47,7 +49,7 @@ Policies are synchronous so they can block on a prompt without holding async sta
 ## Secrets
 
 - Secrets are read from configuration or environment references such as `env:NAME`.
-- Secrets are never written to logs, session files, or tool output.
+- Secrets are never written to logs, session storage, or tool output.
 - Provider request/response logging redacts authorization headers.
 
 ## Filesystem writes

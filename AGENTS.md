@@ -62,6 +62,10 @@ capabilities: read, write, and exec.
   `EventSink`, `ContextStrategy`, or a primitive trait, then register explicitly at the composition
   root.
 - Prefer `Arc<dyn Trait>` at extension boundaries and keep those traits object-safe.
+- All persistent state lives in `~/.aix/` (`config.toml` and the SQLite database `aix.db`); never
+  write runtime data into the working directory. `aix-sqlite` owns the connection and the schema
+  migrations (`src/migrations/`, applied in order and tracked by `PRAGMA user_version`); adapters
+  and the CLI build on `aix_sqlite::Database` instead of opening their own connections.
 
 ## Logging and errors
 

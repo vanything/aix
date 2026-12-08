@@ -155,6 +155,21 @@ mod tests {
     }
 
     #[test]
+    fn parses_storage_options() {
+        let config: AppConfig = toml::from_str("[storage]\npath = \"D:/data/aix.db\"\n").unwrap();
+        assert_eq!(
+            config.storage.path.as_deref(),
+            Some(Path::new("D:/data/aix.db"))
+        );
+    }
+
+    #[test]
+    fn rejects_the_removed_session_directory_key() {
+        let result: Result<AppConfig, _> = toml::from_str("[session]\ndir = \".aix/sessions\"\n");
+        assert!(result.is_err());
+    }
+
+    #[test]
     fn rejects_unknown_fields() {
         let result: Result<AppConfig, _> = toml::from_str("[provider]\nunknown = 1\n");
         assert!(result.is_err());

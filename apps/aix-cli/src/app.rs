@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aix_config::AppConfig;
@@ -10,13 +10,15 @@ use aix_core::event::{AgentEvent, EventSink};
 use aix_core::policy::WorkspacePolicy;
 use aix_core::primitive::{Kernel, ReadRouter};
 use aix_core::provider::Provider;
-use aix_core::session::SessionStore;
+use aix_core::session::{SessionStore, project_key};
 use aix_core::tool::ToolRegistry;
 use aix_primitives::{FsSearch, OsExec, OsRead, OsWrite};
 use aix_provider::{ProviderOptions, build_provider};
 use aix_sandbox::select_sandbox;
-use aix_session::JsonlSessionStore;
+use aix_session::SqliteSessionStore;
+use aix_sqlite::Database;
 use aix_tools::build_registry;
+use anyhow::Context;
 
 pub struct CliApp {
     pub config: AppConfig,
@@ -25,6 +27,9 @@ pub struct CliApp {
     pub kernel: Arc<Kernel>,
     pub tools: Arc<ToolRegistry>,
     pub session: Arc<dyn SessionStore>,
+    pub db: Database,
+    pub root: PathBuf,
+    pub project: PathBuf,
     pub project_prompt: String,
 }
 
@@ -35,6 +40,16 @@ impl CliApp {
         let provider = build_provider(&options);
 
         let root = std::env::current_dir()?;
+        let project = crate::session::project_root(&root);
+        let db_path = config
+            .storage
+            .path
+            .clone()
+            .or_else(aix_config::paths::database_path)
+            .context("cannot determine the aix data directory")?;
+        let db = Database::open(&db_path)
+            .with_context(|| format!("cannot open database at {}", db_path.display()))?;
+
         let permissions = config.permissions.clone();
         let mut policy = WorkspacePolicy::new(root.clone(), permissions.allow_exec);
         if !permissions.allowed_commands.is_empty() {
@@ -42,15 +57,14 @@ impl CliApp {
         }
         let policy = Arc::new(policy);
 
-        let audit_path = std::path::Path::new(".aix").join("audit.jsonl");
-        let audit: Option<Arc<dyn AuditSink>> = match crate::audit::JsonlAuditSink::new(audit_path)
-        {
-            Ok(sink) => Some(Arc::new(sink)),
-            Err(error) => {
-                eprintln!("audit disabled: {error}");
-                None
-            }
-        };
+        let audit: Option<Arc<dyn AuditSink>> =
+            match crate::audit::SqliteAuditSink::new(db.clone(), project_key(&project)) {
+                Ok(sink) => Some(Arc::new(sink)),
+                Err(error) => {
+                    eprintln!("audit disabled: {error}");
+                    None
+                }
+            };
 
         let sandbox = select_sandbox(config.sandbox.profile(), root.clone());
         let reader = ReadRouter::new(Arc::new(OsRead::new(root.clone())))
@@ -65,7 +79,7 @@ impl CliApp {
             .with_audit(audit),
         );
         let tools = Arc::new(build_registry(config.tools.profile, kernel.clone()));
-        let session = Arc::new(JsonlSessionStore::new(&config.session));
+        let session = Arc::new(SqliteSessionStore::new(db.clone()));
         let project_prompt = crate::project::system_prompt(&root);
 
         Ok(Self {
@@ -75,6 +89,9 @@ impl CliApp {
             kernel,
             tools,
             session,
+            db,
+            root,
+            project,
             project_prompt,
         })
     }

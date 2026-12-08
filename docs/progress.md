@@ -1,5 +1,35 @@
 # Progress
 
+## 2026-12-08 — Global SQLite storage for sessions and audit
+
+Completed:
+
+- All persistent state moved to `~/.aix/`: `config.toml` plus the new SQLite database `aix.db`.
+  Nothing is written to the working directory any more; the JSONL session store and `[session] dir`
+  were removed (the old key now fails fast as an unknown field).
+- New `aix-sqlite` crate: one `Database` per process (WAL, foreign keys, 5s busy timeout), schema
+  migrations tracked by `PRAGMA user_version`, and blocking-pool execution for async callers.
+- `SqliteSessionStore` with `session`/`message` tables, explicit message ordering (`seq`),
+  transactional turn appends, cascading deletes, and titles derived from the first user message.
+- Sessions belong to a project (git root, else the working directory, keyed case-insensitively on
+  Windows); `sessions list` is project-scoped and `--all` spans every project.
+- Audit decisions are written to the same database from a background thread; `aix audit list`
+  filters by project, session, and limit.
+- CLI: `--continue`, unique-prefix `--resume`, `sessions show`, and UTC timestamps in listings.
+  Session rows are created lazily, so abandoned sessions never appear.
+- `SessionStore` gained `create`, scoped `list`, and batched `append`; `SessionEvent` is gone.
+
+Validation:
+
+- `cargo test --workspace`: 264 tests passed.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `cargo fmt --all -- --check`: clean.
+- Smoke test against a temporary `[storage] path`: list, a failed run, show, rename,
+  `--continue`, and delete behave as documented.
+
+Audit rows do not carry a session id yet because `Kernel` still runs without one. The old
+`.aix/sessions/*.jsonl` files in the working directory were left in place and can be deleted.
+
 ## 2026-12-07 — Full ripgrep search modes, delete/move, and stdin
 
 Completed:
@@ -102,6 +132,7 @@ Working tree: changes are staged but not committed. No commit was created.
 - Workspace: `D:\work\rs\aix` (`CARGO_TARGET_DIR=D:\tmp\target`)
 - Binary: `D:\tmp\target\debug\aix.exe`
 - Global config: `C:\Users\c\.aix\config.toml`
+- Global data: `C:\Users\c\.aix\aix.db` (sessions and audit)
 - Active provider: `http://127.0.0.1:1970/v1`, model `auto`
 
 ## Next steps
@@ -111,6 +142,7 @@ Working tree: changes are staged but not committed. No commit was created.
 3. Multi-file or unified-diff patches, parallel read-only commands.
 4. Anthropic/Gemini providers and MCP.
 5. Symbol search (tree-sitter or LSP) and knowledge-graph relation search.
+6. Session ids in audit rows, per-message persistence, and session revert.
 
 Known pending items: Windows restricted-token/AppContainer sandbox, model-facing `net`/`ui` tools,
 credential/service ports, and full workspace cross-compilation (blocked by the missing C toolchain
